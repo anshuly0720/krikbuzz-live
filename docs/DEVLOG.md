@@ -21,3 +21,9 @@
 | `backend/alembic.ini`, `backend/alembic/` | Database migrations; `env.py` reads our DB URL and table metadata. |
 | `backend/tests/unit/test_health.py` | Locks the health contract: status 200, exact body, instance header present. |
 | `backend/Dockerfile`, `.dockerignore` | One image for API and worker: installs locked dependencies with uv, runs uvicorn behind a proxy. |
+| `web/` (create-next-app) | Next.js + TypeScript + Tailwind app; ESLint for linting. |
+| `web/next.config.ts` | Static export (`out/`) so Caddy can serve the site from the same origin as the API; trailing slashes for clean folder URLs. |
+| `web/lib/api.ts` | The single place that knows the API base URL (empty in production = same origin). |
+| `web/components/StatusBadge.tsx` | Calls `/api/health` and shows whether the API is up and which instance answered. |
+| `web/app/page.tsx` | Landing page with the status badge and a link to the demo match. |
+| `web/app/match/[id]/page.tsx` | Match centre placeholder; pre-renders only `demo` for the static export. |
