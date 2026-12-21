@@ -12,3 +12,12 @@
 | `docs/DEVLOG.md` | This file: what was built each day and why. |
 | `docs/WALKTHROUGH.md` | Prepared answers to the three walkthrough questions. |
 | `scripts/.gitkeep`, `loadtest/results/.gitkeep` | Keep the empty folders in git until real files arrive. |
+| `backend/pyproject.toml`, `uv.lock`, `.python-version` | Python 3.12 project managed by uv; the lock file pins exact versions so Docker and CI install the same thing. |
+| `backend/app/config.py` | Typed settings read from environment variables, with defaults for running on your machine. |
+| `backend/app/db.py` | Creates the async SQLAlchemy engine (connection pool) and session factory; `Base` is the parent of all tables. |
+| `backend/app/main.py` | App factory: lifespan opens Postgres + Redis once per process, adds the `X-Instance-Id` header, dev-only CORS, docs at `/api/docs`. |
+| `backend/app/routers/health.py` | `GET /api/health` (contract: exactly `{"status":"ok"}`) and `GET /api/status` (instance, DB and Redis reachability). |
+| `backend/app/worker/main.py` | Worker entry point; today a heartbeat log, later the single ball simulator. |
+| `backend/alembic.ini`, `backend/alembic/` | Database migrations; `env.py` reads our DB URL and table metadata. |
+| `backend/tests/unit/test_health.py` | Locks the health contract: status 200, exact body, instance header present. |
+| `backend/Dockerfile`, `.dockerignore` | One image for API and worker: installs locked dependencies with uv, runs uvicorn behind a proxy. |
