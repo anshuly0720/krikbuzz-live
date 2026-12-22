@@ -40,13 +40,13 @@ Caddy gets the HTTPS certificate by itself. An update restarts one API instance 
 
 | | Feature | Status |
 |---|---|---|
-| M1 | Auth and roles | ✅ API done, login pages to come |
-| M2 | Live feed and scoreboard | ✅ API done, screen to come |
-| M3 | Realtime and reconnect replay | ✅ API done, screen to come |
+| M1 | Auth and roles | ✅ |
+| M2 | Live feed and scoreboard | ✅ |
+| M3 | Realtime and reconnect replay | ✅ |
 | M4 | Predictions and leaderboard | 🟡 Overs lock on their first ball, the rest to come |
 | M5 | Fan chat | ❌ |
 | M6 | AI commentary and Ask the match | ❌ |
-| M7 | Product quality | ❌ |
+| M7 | Product quality | 🟡 Mobile layout, dark mode, error states and keyboard use are done for the finished screens |
 | G1 | Two WebSocket instances with Redis | ✅ |
 | G2 | AI innings summary | ❌ |
 | Bonus | Offline PWA, wicket push, voice Ask | ❌ |
@@ -59,6 +59,14 @@ uv run pytest                  # unit tests: scoring rules, simulator, security
 uv run pytest tests/contract   # contract tests against the running stack (localhost:8080)
 ```
 
+The website has its own tests, run from `web/`:
+
+```bash
+npm test                       # scorecard, reconnecting and wording
+```
+
+The website works out the scorecard from the balls by itself. Its tests compare that with scorecards made by the Python rules (`backend/scripts/web_fixture.py`), so the two can't drift apart.
+
 To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASSWORD`. CI runs both sets on every push.
 
 ## Load test
@@ -69,7 +77,9 @@ To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASS
 | A laptop at home in India | 37 ms | 48 ms | 338 ms | 0 |
 | On the server itself | 16 ms | 21 ms | 29 ms | 0 |
 
-The very first run from the laptop was worse: one or two balls reached all 50 fans about 2 seconds late. It hasn't happened again and the server logs show no errors, so we suspect the home connection. The script now also times a plain request, to tell the two apart.
+**500 fans**, arriving within 10 seconds (run on the server itself): again nobody missed a ball, but 95% of the balls took up to 1.2 seconds. The small server (2 shared CPU cores, which the test was using too) gets busy while many fans connect at once.
+
+The first runs from the laptop were slower, with one or two balls about 2 seconds late for everyone. The laptop was short of memory, and in a later report we could see the test script itself freeze, so that is the likely cause.
 
 All reports are in [loadtest/results](loadtest/results). To run it yourself, from `backend/`:
 
