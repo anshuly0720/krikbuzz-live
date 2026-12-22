@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(default="change-me-change-me-change-me-change-me", min_length=32)
     jwt_ttl_minutes: int = 1440
 
+    # Ball simulator (worker)
+    ball_interval_ms: int = 2500  # always kept between 1000 and 2800, see worker/simulator.py
+    overs_per_innings: int = Field(default=20, ge=1, le=20)
+    sim_seed: int | None = None  # set it to replay the same match every time
+
     # Test logins created on startup by app/seed.py
     admin_email: str = "admin@example.com"
     admin_password: str = "change-me"

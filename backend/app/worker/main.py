@@ -1,27 +1,65 @@
-"""Worker process entry point (placeholder for Day 0).
+"""Worker process: runs the one and only ball simulator.
 
-Why: the ball simulator must run in exactly ONE process, separate from the API
-instances. Today it only logs a heartbeat so we can see the container is alive.
+Why a separate process: there are two API instances, but only one match. The API
+instances never create balls; they only pass on what this worker publishes.
 Run with: python -m app.worker.main
 """
 
 import asyncio
 import logging
+import signal
+
+from redis.asyncio import Redis
 
 from app.config import get_settings
+from app.db import make_engine, make_sessionmaker
+from app.worker.lock import LeaderLock
+from app.worker.simulator import Simulator
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("worker")
 
 
-async def run() -> None:
+def _stop_signal() -> asyncio.Event:
+    """Set when Docker asks us to stop, so we can release the lock and leave cleanly."""
+    stop = asyncio.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            asyncio.get_running_loop().add_signal_handler(sig, stop.set)
+        except NotImplementedError:  # Windows: Ctrl+C still works
+            pass
+    return stop
+
+
+async def main() -> None:
     settings = get_settings()
-    beat = 0
-    while True:
-        beat += 1
-        log.info("heartbeat #%d (instance=%s)", beat, settings.instance_id)
-        await asyncio.sleep(5)
+    stop = _stop_signal()
+    engine = make_engine(settings.database_url)
+    redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    lock = LeaderLock(redis)
+    simulator = Simulator(make_sessionmaker(engine), redis, settings)
+
+    async def bowl_when_leader() -> None:
+        log.info("waiting for the simulator lock")
+        await lock.acquire()
+        log.info("this worker is the leader")
+        await asyncio.gather(lock.keep(), simulator.listen_for_commands(), simulator.run())
+
+    tasks = [asyncio.create_task(bowl_when_leader()), asyncio.create_task(stop.wait())]
+    try:
+        # Whichever ends first: an error (Docker restarts us) or a request to stop
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()  # re-raises the error, if there was one
+        log.info("stopping")
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await lock.release()
+        await redis.aclose()
+        await engine.dispose()
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    asyncio.run(main())

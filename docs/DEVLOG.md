@@ -53,3 +53,15 @@
 | `backend/app/cricket/fold.py` | Turns the list of balls into the full scorecard. The only place cricket scoring rules live. |
 | `backend/app/cricket/engine.py` | Decides the next ball from the current scorecard. Keeps no state, so the worker can carry on after a restart. |
 | `backend/tests/unit/test_fold.py`, `test_engine.py` | Scoring rules against hand-worked examples, and checks that whole simulated matches follow the laws. |
+| `backend/app/realtime/messages.py` | The JSON format of a ball, shared by the REST feed, the live WebSocket feed and the replay. |
+| `backend/app/worker/lock.py` | Redis leader lock, so only one worker ever bowls. |
+| `backend/app/worker/simulator.py` | Bowls on fixed deadlines, stores each ball, then publishes it. Continues the same match after a restart. |
+| `backend/app/worker/main.py` | Worker entry point: takes the lock, runs the simulator, stops cleanly when Docker asks. |
+
+### How a ball is born
+1. `Simulator.run()` wakes at the next deadline (every 2.5 s) or when an admin command arrives.
+2. `next_delivery()` in `cricket/engine.py` decides what happens, from the current scorecard.
+3. If it's the first ball of an over, `_lock_over()` closes predictions for that over.
+4. The ball is saved with the next `seq` and the score after it. Steps 3 and 4 are one database transaction.
+5. Only after the commit does `publish()` send it to the Redis channel `match:demo`.
+6. Both API instances listen to that channel and pass the ball to their connected fans (Day 2).
