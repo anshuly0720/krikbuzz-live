@@ -42,12 +42,12 @@ Caddy gets the HTTPS certificate by itself. An update restarts one API instance 
 |---|---|---|
 | M1 | Auth and roles | ✅ API done, login pages to come |
 | M2 | Live feed and scoreboard | ✅ API done, screen to come |
-| M3 | Realtime and reconnect replay | 🟡 Replay over HTTP works, WebSocket to come |
+| M3 | Realtime and reconnect replay | ✅ API done, screen to come |
 | M4 | Predictions and leaderboard | 🟡 Overs lock on their first ball, the rest to come |
 | M5 | Fan chat | ❌ |
 | M6 | AI commentary and Ask the match | ❌ |
 | M7 | Product quality | ❌ |
-| G1 | Two WebSocket instances with Redis | 🟡 Two API instances running, WebSocket to come |
+| G1 | Two WebSocket instances with Redis | ✅ |
 | G2 | AI innings summary | ❌ |
 | Bonus | Offline PWA, wicket push, voice Ask | ❌ |
 
@@ -61,6 +61,22 @@ uv run pytest tests/contract   # contract tests against the running stack (local
 
 To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASSWORD`. CI runs both sets on every push.
 
+## Load test
+50 fans watch the live site for two minutes. Halfway, 10 of them drop out for 6 seconds and come back asking for what they missed. Measured on 22 Dec 2026, from the ball's timestamp on the server until the fan has it:
+
+| Where the fans were | Typical delay | 95% of balls within | Slowest | Missing, doubled or out of order |
+|---|---|---|---|---|
+| A laptop at home in India | 37 ms | 48 ms | 338 ms | 0 |
+| On the server itself | 16 ms | 21 ms | 29 ms | 0 |
+
+The very first run from the laptop was worse: one or two balls reached all 50 fans about 2 seconds late. It hasn't happened again and the server logs show no errors, so we suspect the home connection. The script now also times a plain request, to tell the two apart.
+
+All reports are in [loadtest/results](loadtest/results). To run it yourself, from `backend/`:
+
+```bash
+uv run python ../loadtest/ws_fanout.py --url https://krikbuzz-live.duckdns.org --clients 50
+```
+
 ## API decisions
 Where the brief left something open, this is what we chose:
 
@@ -70,6 +86,9 @@ Where the brief left something open, this is what we chose:
 - **Only the current match is kept.** The previous match's balls are deleted 60 seconds after a new one starts, so `since=0` always returns a small, fast reply (about 260 balls at most).
 - **A negative `since` means 0.** A `since` that isn't a whole number returns 422.
 - **Status codes:** signup 201, duplicate email 409, bad login or missing token 401, not an admin 403, invalid input 422, too many requests 429 with `Retry-After`.
+- **The WebSocket needs no login.** With `since`, the first messages are the missed balls, then `hello`, then live balls. Without it, a new fan gets `hello` and the current scorecard first.
+- **Only messages with `"type": "ball"` have a `seq`.** Other types, such as `hello` and `viewers`, can arrive in between.
+- **WebSocket close codes:** 4404 unknown match, 4400 bad `since`, 4408 the connection was too slow (reconnect with your last `seq` and nothing is lost).
 - **Every signup is a fan.** A `role` in the signup body is ignored.
 - **`POST /simulate` with no body bowls the next ball at once.** Because the admin login above is public, a pause ends by itself after 60 seconds and is allowed once every 10 minutes.
 - **After a run-out, the new batter takes the end of the player who is out.** This is a small simplification of the real rule.
