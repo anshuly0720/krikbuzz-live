@@ -32,3 +32,11 @@
 | `infra/caddy/Caddyfile` | Single origin: `/api/*` and `/ws` go round-robin to the two API instances (with health checks); everything else is the static site. |
 | `.dockerignore` | Keeps secrets, `node_modules` and build output out of the Docker build. |
 | `.github/workflows/ci.yml` | On every push: lints, migrates and tests the backend against real Postgres/Redis; lints, builds and type-checks the web app. |
+
+## Day 1 — Tue 22 Dec: data model, auth, cricket engine, REST feed
+
+| File | Why it exists |
+|---|---|
+| `backend/app/models.py` | All ten tables. Rules that must never break (one prediction per fan per over, unique ball sequence) are database constraints, so they hold even with two API instances. |
+| `backend/alembic/versions/` | Versioned schema changes generated from the models; `alembic check` in CI fails if someone changes a model without a migration. |
+| `docker-compose.yml` → `migrate` | Runs `alembic upgrade head` once at startup; the API and worker wait for it to finish. |
