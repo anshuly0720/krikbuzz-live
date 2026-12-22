@@ -68,4 +68,41 @@
 3. If it's the first ball of an over, `_lock_over()` closes predictions for that over.
 4. The ball is saved with the next `seq` and the score after it. Steps 3 and 4 are one database transaction.
 5. Only after the commit does `publish()` send it to the Redis channel `match:demo`.
-6. Both API instances listen to that channel and pass the ball to their connected fans (Day 2).
+6. Both API instances listen to that channel and pass the ball to their connected fans.
+
+## Day 2 — Tue 22 Dec (evening): live feed, first deploy, match screen
+
+Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
+
+| File | Why it exists |
+|---|---|
+| `docker-compose.prod.yml` | What is different on the live server: closed database ports, HTTPS, memory limits, limited logs. |
+| `infra/caddy/Caddyfile` | Now also gets the HTTPS certificate, tries the other API while one restarts, and sets security and cache headers. |
+| `scripts/init-env.sh` | Creates the server's `.env` with random secrets. The two test logins in it are public on purpose. |
+| `scripts/deploy.sh` | Gets the new code, builds, migrates, restarts one API at a time, and succeeds only if fresh balls arrive. |
+| `backend/app/realtime/hub.py` | One Redis subscription per API instance; passes each message to all its fans and fills holes from Postgres. |
+| `backend/app/realtime/connection.py` | One fan's WebSocket: first the missed balls, then live ones. Disconnects a fan who is too slow. |
+| `backend/app/realtime/viewers.py` | Counts the fans on both instances together. |
+| `backend/app/routers/live.py` | `WS /ws`: checks the request and prepares the replay or the first scorecard. |
+| `backend/tests/unit/test_hub.py` | The replay promise under 200 random timings, with a third of the Redis messages lost. |
+| `backend/tests/contract/test_live.py` | The WebSocket contract against a running server, including a reconnect. |
+| `loadtest/ws_fanout.py` | 50 or more fans at once: delays, lost balls, and whether the network or our server was slow. |
+| `backend/scripts/web_fixture.py` | Exports simulated matches, so the website's scorecard is tested against the Python rules. |
+| `web/lib/connection.ts` | Keeps the WebSocket open: retries, notices silence, asks for missed balls. |
+| `web/lib/live.ts` | How each message changes what the screen knows. |
+| `web/lib/scorecard.ts` | The scorecard worked out from the balls, the TypeScript twin of `fold.py`. |
+| `web/lib/describe.ts`, `session.ts`, `types.ts` | Balls in words, who is logged in, and the shape of the API's JSON. |
+| `web/hooks/useLiveMatch.ts` | Connects the files above to React. |
+| `web/components/` | The scoreboard, ball feed, scorecard, tabs, and the login and signup form. |
+
+### How a reconnecting fan gets missed balls
+1. `LiveConnection.retry()` in `web/lib/connection.ts` waits a moment, then `connect()` opens `/ws?since=<last seq>`.
+2. `live()` in `backend/app/routers/live.py` checks the request and picks `replay()`, because `since` is given.
+3. `Connection.serve()` in `realtime/connection.py` first adds the fan to the live queue (`room.listeners.add`), and only then reads the missed balls from Postgres.
+4. `Connection._send()` sends the missed balls and `hello`, then the queue. `Cursor.accept()` skips balls that were already sent.
+5. The browser collects the missed balls until `hello` and shows them in one go. `addBalls()` in `web/lib/live.ts` ignores any ball it already has.
+
+### What we learned
+- **The first slow load test was probably the laptop, not the server.** Windows had run out of memory, and in a later run we could see the test script itself freeze. Timing a plain request next to the balls made that visible.
+- **With 500 fans the small server is the limit too.** While many of them connect at once, balls arrive up to 1.5 seconds late, although none is lost.
+- **Some networks block WebSockets.** One browser we tested with never got a connection through, so the page now falls back to normal requests.

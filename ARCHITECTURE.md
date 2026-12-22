@@ -1,6 +1,6 @@
 # Architecture
 
-_Grows as features land. Still to come: reconnect replay, prediction scoring, the Ask pipeline, and what breaks first at 100,000 fans._
+_Grows as features land. Still to come: prediction scoring, the Ask pipeline, and what breaks first at 100,000 fans._
 
 ## System
 
@@ -44,10 +44,55 @@ sequenceDiagram
     W->>P: insert the ball with its seq and score, commit
     W->>R: publish to match:demo
     R->>A: deliver to both instances
-    A->>F: send to connected fans (Day 2)
+    A->>F: send to every connected fan
 ```
 
 If the worker crashes, Docker restarts it. It reads the current match back from Postgres and carries on with the next `seq`.
+
+## How a reconnecting fan gets missed balls
+
+Every ball has a number, `seq`, that only goes up. The browser remembers the last one it has. When the connection drops, it opens a new one and asks for everything after that number.
+
+```mermaid
+sequenceDiagram
+    participant F as Fan
+    participant A as api-1 or api-2
+    participant P as PostgreSQL
+    participant R as Redis
+    Note over F: has ball 41, connection drops
+    Note over F: waits a moment, longer after each failed try
+    F->>A: /ws?matchId=demo&since=41
+    A->>A: 1. add the fan to the live queue
+    A->>P: 2. read the balls after 41
+    R->>A: ball 44 arrives meanwhile, waits in the queue
+    P->>A: balls 42, 43 and 44
+    A->>F: 42, 43, 44, then "hello"
+    A->>A: 3. drop 44 from the queue, it was already sent
+    A->>F: 45, 46, ... live
+```
+
+**Why nothing is lost:** the order of steps 1 and 2. A ball is saved before it is published, and the fan joins the queue before we read the database. So a ball that is bowled during the reconnect is in the database, in the queue, or in both, but never in neither. The copy is dropped by its `seq`.
+
+**When Redis loses a message** (it doesn't keep any), the API sees the hole in the numbers: 44 is followed by 46. It then reads the missing balls from Postgres before it sends anything newer. It also checks after 5 quiet seconds and after every new connection to Redis.
+
+**Other things that can go wrong:**
+
+| Problem | What happens |
+|---|---|
+| A fan's phone is too slow | After 256 waiting messages we disconnect it (code 4408), so it can't use up our memory. It reconnects and gets what it missed |
+| The connection is dead, but nobody noticed | The server sends something at least every 5 seconds. After 12 quiet seconds the browser reconnects |
+| The network blocks WebSockets | After three failed tries, the page asks for new balls with normal requests and says that it updates every few seconds |
+| Thousands of fans reconnect at once | Each waits a random time, up to 10 seconds, so they don't all arrive together |
+
+### Messages on the WebSocket
+
+| `type` | When | Content |
+|---|---|---|
+| `ball` | every ball | the ball and the score after it; the only type with a `seq` |
+| `hello` | once, after the replay | `lastSeq`, `instance`, `viewers` |
+| `snapshot` | once, for a fan who connects without `since` | the full scorecard |
+| `viewers` | every 5 seconds | how many fans are watching |
+| `loop_start`, `match_end` | a new match begins, a match ends | `loop`, and the `result` |
 
 ## Data model
 
@@ -114,3 +159,6 @@ erDiagram
 | Static site, not server rendering | No Node server to run, and one address for site, API and WebSocket | Pages load their data in the browser |
 | Load the user on every request | A role change applies at once | One extra indexed query per request |
 | Keep only the current match | `since=0` stays fast, even for 50 clients at once | No history of old matches |
+| The browser works out the scorecard from the balls | No extra request after each ball, and it works offline | The scoring rules exist in Python and in TypeScript. Tests compare the two on the same matches |
+| Login token in `localStorage` | The API contract asks for a Bearer token | A script injected into our page could read it. We show all text through React, which escapes it, and the site loads no scripts from elsewhere. The one exception is the API docs page, whose viewer comes from a CDN |
+| One small server | Cheap and simple | At 500 fans it gets short of CPU while many of them connect at once (see the load test in the README) |
