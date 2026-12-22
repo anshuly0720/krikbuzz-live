@@ -58,7 +58,7 @@ services:
   # The API instances and the worker wait for it, so they never see an old schema.
   migrate:
     <<: *backend
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed"]
     environment:
       <<: *backend-env
       INSTANCE_ID: migrate

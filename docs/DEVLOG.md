@@ -40,3 +40,11 @@
 | `backend/app/models.py` | All ten tables. Rules that must never break (one prediction per fan per over, unique ball sequence) are database constraints, so they hold even with two API instances. |
 | `backend/alembic/versions/` | Versioned schema changes generated from the models; `alembic check` in CI fails if someone changes a model without a migration. |
 | `docker-compose.yml` → `migrate` | Runs `alembic upgrade head` once at startup; the API and worker wait for it to finish. |
+| `backend/app/security.py` | Argon2id password hashing (in a thread, so it never blocks other requests) and signed JWT login tokens. |
+| `backend/app/deps.py` | Shared route dependencies: database session, Redis, `CurrentUser` (401) and `AdminUser` (403). |
+| `backend/app/schemas.py` | Validates request bodies; unknown fields such as `role` are ignored. |
+| `backend/app/errors.py` | One error shape for the whole API: `{"detail": {"code", "message"}}`. |
+| `backend/app/services/ratelimit.py` | Sliding-window rate limiter in Redis, shared by both API instances. |
+| `backend/app/routers/auth.py` | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`. |
+| `backend/app/seed.py` | Creates the admin and demo fan logins at startup; safe to run again. |
+| `backend/tests/contract/` | Tests that call a running server through `BASE_URL`, the way the graders do; the same tests run locally, in CI and against the live site. |

@@ -9,12 +9,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
-from app.routers import health
+from app.routers import auth, health
 
 
 @asynccontextmanager
@@ -55,7 +57,14 @@ def create_app() -> FastAPI:
         response.headers["X-Instance-Id"] = settings.instance_id
         return response
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI's default 422 body repeats the input, which could be a password. Leave it out.
+        errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+        return JSONResponse({"detail": errors}, status_code=422)
+
     app.include_router(health.router)
+    app.include_router(auth.router)
     return app
 
 

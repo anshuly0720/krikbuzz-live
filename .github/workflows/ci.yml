@@ -57,8 +57,16 @@ jobs:
         run: uv run alembic upgrade head
       - name: Models and migrations match
         run: uv run alembic check
-      - name: Tests
+      - name: Unit tests
         run: uv run pytest -q
+      - name: Contract tests against a running API
+        env:
+          BASE_URL: http://localhost:8000
+        run: |
+          uv run python -m app.seed
+          uv run uvicorn app.main:app --port 8000 > api.log 2>&1 &
+          timeout 30 sh -c 'until curl -sf $BASE_URL/api/health; do sleep 1; done'
+          uv run pytest tests/contract -q || (cat api.log; exit 1)
 
   web:
     runs-on: ubuntu-latest
