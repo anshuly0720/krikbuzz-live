@@ -27,3 +27,7 @@
 | `web/components/StatusBadge.tsx` | Calls `/api/health` and shows whether the API is up and which instance answered. |
 | `web/app/page.tsx` | Landing page with the status badge and a link to the demo match. |
 | `web/app/match/[id]/page.tsx` | Match centre placeholder; pre-renders only `demo` for the static export. |
+| `docker-compose.yml` | The whole system on one machine: Postgres, Redis, two API instances (`api-1`, `api-2`), the worker and Caddy on `localhost:8080`. |
+| `infra/caddy/Dockerfile` | Builds the Next.js export inside Docker, then copies it into a Caddy image. |
+| `infra/caddy/Caddyfile` | Single origin: `/api/*` and `/ws` go round-robin to the two API instances (with health checks); everything else is the static site. |
+| `.dockerignore` | Keeps secrets, `node_modules` and build output out of the Docker build. |

@@ -1,0 +1,23 @@
+# One origin for everything. SITE_ADDRESS is ":80" locally (plain HTTP) and your
+# domain in production, where Caddy gets an HTTPS certificate automatically.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# API and WebSocket -> the two FastAPI instances, round-robin, with health checks
+	@backend path /api/* /ws
+	handle @backend {
+		reverse_proxy api-1:8000 api-2:8000 {
+			lb_policy round_robin
+			health_uri /api/health
+			health_interval 5s
+		}
+	}
+
+	# Everything else -> the static Next.js export
+	handle {
+		root * /srv/web
+		file_server
+	}
+
+	header /sw.js Cache-Control "no-cache"
+}
