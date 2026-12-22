@@ -1,0 +1,56 @@
+{
+  "teams": [
+    {
+      "name": "Monsoon Mavericks",
+      "short": "MAV",
+      "players": [
+        "Arjun Rao",
+        "Kabir Menon",
+        "Vihaan Kapoor",
+        "Rohan Bose",
+        "Ishaan Qureshi",
+        "Dev Malhotra",
+        "Neel Chatterjee",
+        "Farhan Siddiqui",
+        "Aarav Pillai",
+        "Yash Thakkar",
+        "Zaid Ansari"
+      ],
+      "keeper": "Kabir Menon",
+      "bowlers": [
+        "Dev Malhotra",
+        "Neel Chatterjee",
+        "Farhan Siddiqui",
+        "Aarav Pillai",
+        "Yash Thakkar",
+        "Zaid Ansari"
+      ]
+    },
+    {
+      "name": "Desert Dynamos",
+      "short": "DYN",
+      "players": [
+        "Manav Sethi",
+        "Reyansh Dutta",
+        "Karan Bhalla",
+        "Ayaan Mirza",
+        "Tanmay Joglekar",
+        "Sahil Grover",
+        "Imran Lodhi",
+        "Nikhil Barua",
+        "Pranav Shetty",
+        "Om Vaidya",
+        "Jai Rathore"
+      ],
+      "keeper": "Reyansh Dutta",
+      "bowlers": [
+        "Sahil Grover",
+        "Imran Lodhi",
+        "Nikhil Barua",
+        "Pranav Shetty",
+        "Om Vaidya",
+        "Jai Rathore"
+      ]
+    }
+  ]
+}

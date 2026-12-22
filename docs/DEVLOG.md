@@ -48,3 +48,8 @@
 | `backend/app/routers/auth.py` | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`. |
 | `backend/app/seed.py` | Creates the admin and demo fan logins at startup; safe to run again. |
 | `backend/tests/contract/` | Tests that call a running server through `BASE_URL`, the way the graders do; the same tests run locally, in CI and against the live site. |
+| `backend/app/cricket/rosters.json` | Two made-up teams of 11. No real players, so the AI can't mix in real-world stats. |
+| `backend/app/cricket/model.py` | Plain data types: `Team`, `MatchSetup` and `Delivery` (one ball). |
+| `backend/app/cricket/fold.py` | Turns the list of balls into the full scorecard. The only place cricket scoring rules live. |
+| `backend/app/cricket/engine.py` | Decides the next ball from the current scorecard. Keeps no state, so the worker can carry on after a restart. |
+| `backend/tests/unit/test_fold.py`, `test_engine.py` | Scoring rules against hand-worked examples, and checks that whole simulated matches follow the laws. |
