@@ -1,0 +1,77 @@
+# Runs on every push: proves the code lints, tests pass and the site builds on a clean machine.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    # Same Postgres/Redis versions and host ports as docker-compose.yml
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: krik
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: krikbuzz
+        ports:
+          - "5433:5432"
+        options: >-
+          --health-cmd "pg_isready -U krik -d krikbuzz"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - "6380:6379"
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://krik:ci-only@localhost:5433/krikbuzz
+      REDIS_URL: redis://localhost:6380/0
+      FAKE_LLM: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        run: pip install uv==0.14.0
+      - name: Install dependencies (exact versions from uv.lock)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format check
+        run: uv run ruff format --check .
+      - name: Apply migrations
+        run: uv run alembic upgrade head
+      - name: Tests
+        run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # build comes before tsc because it generates next-env.d.ts and the route types
+      - run: npm run build
+      - run: npx tsc --noEmit

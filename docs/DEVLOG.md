@@ -31,3 +31,4 @@
 | `infra/caddy/Dockerfile` | Builds the Next.js export inside Docker, then copies it into a Caddy image. |
 | `infra/caddy/Caddyfile` | Single origin: `/api/*` and `/ws` go round-robin to the two API instances (with health checks); everything else is the static site. |
 | `.dockerignore` | Keeps secrets, `node_modules` and build output out of the Docker build. |
+| `.github/workflows/ci.yml` | On every push: lints, migrates and tests the backend against real Postgres/Redis; lints, builds and type-checks the web app. |
