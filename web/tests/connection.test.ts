@@ -9,6 +9,7 @@ class FakeServer {
   received: number[] = [];
   updates = 0;
   statuses: Status[] = [];
+  normalRequests = 0;
 
   connection = new LiveConnection({
     open: (since) => {
@@ -23,6 +24,7 @@ class FakeServer {
     },
     onMessage: () => {},
     onStatus: (status) => this.statuses.push(status),
+    onStillFailing: () => (this.normalRequests += 1),
   });
 
   get socket() {
@@ -105,6 +107,24 @@ describe("retrying", () => {
     server.socket.onclose?.({ code: 1006 });
     vi.advanceTimersByTime(500);
     expect(server.sockets).toHaveLength(6);
+  });
+});
+
+describe("a network that blocks WebSockets", () => {
+  it("is handled with normal requests, but a short hiccup is not", () => {
+    const fail = () => {
+      server.socket.onclose?.({ code: 1006 });
+      vi.advanceTimersByTime(10_000);
+    };
+    fail();
+    fail();
+    expect(server.normalRequests).toBe(0);
+    fail();
+    fail();
+    expect(server.normalRequests).toBe(2);
+    server.send({ type: "hello" }); // it works after all
+    fail();
+    expect(server.normalRequests).toBe(2);
   });
 });
 

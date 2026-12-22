@@ -7,7 +7,8 @@
  */
 import type { Ball, ServerMessage } from "@/lib/types";
 
-export type Status = "connecting" | "live" | "reconnecting" | "offline";
+/** "slow": the live connection doesn't work, so we ask for new balls with normal requests. */
+export type Status = "connecting" | "live" | "reconnecting" | "slow" | "offline";
 
 /** The few parts of a WebSocket that we use, so tests can pass in a fake one. */
 export type Socket = {
@@ -22,6 +23,7 @@ export type Options = {
   onBalls: (balls: Ball[]) => void;
   onMessage: (message: Exclude<ServerMessage, Ball>) => void;
   onStatus: (status: Status) => void;
+  onStillFailing: () => void; // called after every failed try, from the third one on
 };
 
 const FIRST_DELAY = 500;
@@ -29,6 +31,7 @@ const LONGEST_DELAY = 10_000;
 // The server sends something at least every 5 seconds, so 12 quiet seconds mean that the
 // connection is dead, even if the browser hasn't noticed
 const SILENCE = 12_000;
+const PATIENCE = 3; // failed tries that a normal network hiccup may take
 
 /**
  * How long to wait before the next try: up to twice as long each time. The random part keeps
@@ -98,6 +101,7 @@ export class LiveConnection {
     this.drop();
     this.options.onStatus("reconnecting");
     this.retryTimer = setTimeout(() => this.connect(), retryDelay(this.attempt++));
+    if (this.attempt >= PATIENCE) this.options.onStillFailing();
   }
 
   private watchForSilence(): void {

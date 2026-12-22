@@ -20,12 +20,12 @@ export function ScoreStrip({ live, scorecard }: Props) {
         <ConnectionChip status={live.status} lastBallAt={live.balls.at(-1)?.ts} />
       </div>
       <div className="mt-1 flex items-end justify-between gap-3">
-        <span className="text-[2.75rem] lg:text-[4.25rem]">
+        <span className="text-[2.75rem] lg:text-[4rem]">
           <Plates value={`${card.runs}/${card.wickets}`} label={`${card.runs} for ${card.wickets}`} />
         </span>
-        <span className="pb-0.5 text-right leading-tight">
+        <span className="whitespace-nowrap pb-0.5 text-right leading-tight">
           <span className="font-board text-3xl font-bold tabular-nums">{card.overs}</span>
-          <span className="text-faded"> of {card.maxBalls / 6} overs</span>
+          <span className="text-faded lg:block"> of {card.maxBalls / 6} overs</span>
         </span>
       </div>
     </section>

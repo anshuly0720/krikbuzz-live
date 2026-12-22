@@ -9,6 +9,7 @@ export default function ConnectionChip({ status, lastBallAt }: Props) {
     connecting: "Connecting…",
     live: "Live",
     reconnecting: "Reconnecting…",
+    slow: "Updating every few seconds",
     offline: time ? `Offline since ${time}` : "Offline",
   }[status];
   return (

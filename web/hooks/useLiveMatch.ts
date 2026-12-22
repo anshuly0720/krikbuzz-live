@@ -30,7 +30,7 @@ export function useLiveMatch(matchId: string): LiveMatch {
     function track(balls: Ball[]) {
       const newest = balls.at(-1);
       if (!newest) return;
-      lastSeq = newest.seq;
+      lastSeq = Math.max(lastSeq, newest.seq);
       if (newest.loop === knownLoop) return;
       // A new match has started: ask who bats first. If this fails, the next ball asks again.
       getMatch(matchId).then(
@@ -43,13 +43,29 @@ export function useLiveMatch(matchId: string): LiveMatch {
       );
     }
 
+    function addBalls(balls: Ball[]) {
+      dispatch({ type: "balls", balls });
+      track(balls);
+    }
+
     const connection = new LiveConnection({
       open: (since) => new WebSocket(liveUrl(matchId, since)) as unknown as Socket,
       lastSeq: () => lastSeq,
-      onStatus: setStatus,
-      onBalls: (balls) => {
-        dispatch({ type: "balls", balls });
-        track(balls);
+      onStatus: (next) =>
+        // While normal requests work, "slow" stays true until the connection is really back
+        setStatus((now) => (now === "slow" && next === "reconnecting" ? now : next)),
+      onBalls: addBalls,
+      onStillFailing: () => {
+        // Some office and school networks block WebSockets. Normal requests still get through,
+        // so those fans see every ball too, a few seconds later.
+        getBalls(matchId, lastSeq).then(
+          (balls) => {
+            if (stopped) return;
+            addBalls(balls);
+            setStatus((now) => (now === "reconnecting" ? "slow" : now));
+          },
+          () => !stopped && setStatus((now) => (now === "slow" ? "reconnecting" : now)),
+        );
       },
       onMessage: (message) => {
         if (message.type === "viewers") dispatch({ type: "viewers", count: message.count });
