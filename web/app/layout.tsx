@@ -1,29 +1,45 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+
+import SiteHeader from "@/components/SiteHeader";
+
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// The font files come from npm and are served from our own address, so neither the build nor
+// the visitor depends on another website
+const text = localFont({
+  src: "../node_modules/@fontsource-variable/sofia-sans/files/sofia-sans-latin-wght-normal.woff2",
+  weight: "1 1000",
+  variable: "--font-text",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const numbers = localFont({
+  src: "../node_modules/@fontsource-variable/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-latin-wght-normal.woff2",
+  weight: "1 1000",
+  variable: "--font-numbers",
 });
 
 export const metadata: Metadata = {
-  title: "Krikbuzz Live",
-  description: "Real-time cricket match centre with AI commentary, predictions and fan chat.",
+  title: { default: "Krikbuzz Live", template: "%s | Krikbuzz Live" },
+  description:
+    "A live cricket match centre: every ball as it happens, over predictions and fan chat.",
 };
+
+export const viewport: Viewport = { themeColor: "#0e3b2b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${text.variable} ${numbers.variable}`}>
+      <body className="min-h-dvh antialiased">
+        <a
+          href="#content"
+          className="sr-only z-20 rounded bg-panel p-3 font-semibold focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+        >
+          Skip to content
+        </a>
+        <SiteHeader />
+        {children}
+      </body>
     </html>
   );
 }

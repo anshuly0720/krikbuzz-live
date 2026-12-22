@@ -1,21 +1,16 @@
-import Link from "next/link";
-
-import StatusBadge from "@/components/StatusBadge";
+import MatchList from "@/components/MatchList";
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-start justify-center gap-6 p-6">
-      <h1 className="text-4xl font-bold tracking-tight">Krikbuzz Live</h1>
-      <p className="text-lg text-gray-600">
-        Live scores, ball-by-ball commentary, predictions and fan chat for a match that never stops.
+    <main id="content" className="mx-auto max-w-2xl px-4 py-8 lg:py-14">
+      <h1 className="text-balance text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+        Cricket that never stops for tea
+      </h1>
+      <p className="mt-3 max-w-prose text-lg text-muted">
+        Two made-up teams play a twenty-over match around the clock. Every ball reaches you within a
+        second, and if your connection drops, you get the balls you missed.
       </p>
-      <StatusBadge />
-      <Link
-        href="/match/demo/"
-        className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-      >
-        Open the live match →
-      </Link>
+      <MatchList />
     </main>
   );
 }

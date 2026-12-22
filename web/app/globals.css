@@ -1,26 +1,107 @@
 @import "tailwindcss";
 
+/*
+ * The look: a scoreboard worked by hand at a cricket ground. A bottle-green board with white
+ * numbers on hanging plates; everything around it stays quiet, like the sight screen.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --page: #f1f5f0;
+  --panel: #ffffff;
+  --ink: #14231c;
+  --muted: #4c5f55;
+  --line: #d3dcd4;
+  --link: #0b5a3c;
+  --out: #b0182e; /* the ball: wickets */
+  --error: #a3152a; /* error text */
+  --out-soft: #fbe9ec;
+  --four: #1d5fa8;
+  --six: #f4b01a;
+  color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --page: #0f1b16;
+    --panel: #17271f;
+    --ink: #e8f0ea;
+    --muted: #a5b9ad;
+    --line: #2b4236;
+    --link: #8fd6b1;
+    --out: #d8344c;
+    --error: #ff9aa6;
+    --out-soft: #3a1a20;
+    --four: #3b82d0;
   }
 }
 
+@theme inline {
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-link: var(--link);
+  --color-out: var(--out);
+  --color-error: var(--error);
+  --color-out-soft: var(--out-soft);
+  --color-four: var(--four);
+  --color-six: var(--six);
+  /* The board has the same colours by day and by night */
+  --color-board: #0e3b2b;
+  --color-plate: #072419;
+  --color-chalk: #f5f9f5;
+  --color-faded: #b4cfc0;
+  --font-sans: var(--font-text), system-ui, sans-serif;
+  --font-board: var(--font-numbers), "Arial Narrow", sans-serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--six);
+  outline-offset: 2px;
+}
+
+/* A number plate on two hooks. When its number changes, the new plate swings into place. */
+.plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.72em;
+  height: 1.12em;
+  border-radius: 0.07em;
+  background:
+    radial-gradient(circle at 24% 0.09em, var(--color-faded) 0.028em, transparent 0.04em),
+    radial-gradient(circle at 76% 0.09em, var(--color-faded) 0.028em, transparent 0.04em),
+    var(--color-plate);
+  transform-origin: top;
+  animation: hang 360ms ease-out;
+}
+
+@keyframes hang {
+  from {
+    transform: rotateX(-85deg);
+  }
+  65% {
+    transform: rotateX(14deg);
+  }
+}
+
+/* Grey bars that hold the place of content while it loads */
+.bone {
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
