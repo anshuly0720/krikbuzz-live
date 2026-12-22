@@ -20,4 +20,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# WebSocket options: fans never send us anything big, and compressing small messages
+# separately for every fan costs more memory and CPU than it saves
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
+     "--proxy-headers", "--forwarded-allow-ips", "*", \
+     "--ws-max-size", "4096", "--ws-per-message-deflate", "false"]

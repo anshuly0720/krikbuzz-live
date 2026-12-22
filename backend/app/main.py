@@ -2,9 +2,10 @@
 
 Why: create_app() builds the app, so tests can build their own copy. The
 lifespan runs once per process: it opens the shared DB engine and Redis client
-at startup and closes them at shutdown.
+and starts the live feed at startup, and stops them all at shutdown.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -16,7 +17,10 @@ from redis.asyncio import Redis
 
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
-from app.routers import auth, health, matches
+from app.realtime.hub import Frame, Hub
+from app.realtime.messages import ball_message, encode
+from app.routers import auth, health, live, matches
+from app.services.matches import balls_after
 
 
 @asynccontextmanager
@@ -26,7 +30,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine = engine
     app.state.sessionmaker = make_sessionmaker(engine)
     app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+
+    async def load_balls(match_id: str, after: int) -> list[Frame]:
+        async with app.state.sessionmaker() as session:
+            balls = await balls_after(session, match_id, after)
+        return [(ball.seq, encode(ball_message(ball))) for ball in balls]
+
+    hub = app.state.hub = Hub(app.state.redis, load_balls, settings.instance_id)
+    tasks = [asyncio.create_task(hub.listen()), asyncio.create_task(hub.count_viewers())]
     yield  # the app serves requests while paused here
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
     await app.state.redis.aclose()
     await engine.dispose()
 
@@ -66,6 +81,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(matches.router)
+    app.include_router(live.router)
     return app
 
 

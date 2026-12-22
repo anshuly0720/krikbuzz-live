@@ -43,5 +43,9 @@ def ball_message(ball: Ball) -> dict[str, Any]:
     }
 
 
+def encode(message: dict[str, Any]) -> str:
+    return json.dumps(message, separators=(",", ":"))
+
+
 async def publish(redis: Redis, match_id: str, message: dict[str, Any]) -> None:
-    await redis.publish(match_channel(match_id), json.dumps(message, separators=(",", ":")))
+    await redis.publish(match_channel(match_id), encode(message))
