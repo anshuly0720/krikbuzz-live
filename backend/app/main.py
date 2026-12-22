@@ -16,7 +16,7 @@ from redis.asyncio import Redis
 
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
-from app.routers import auth, health
+from app.routers import auth, health, matches
 
 
 @asynccontextmanager
@@ -65,6 +65,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(matches.router)
     return app
 
 

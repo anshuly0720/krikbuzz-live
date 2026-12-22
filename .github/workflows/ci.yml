@@ -59,14 +59,16 @@ jobs:
         run: uv run alembic check
       - name: Unit tests
         run: uv run pytest -q
-      - name: Contract tests against a running API
+      - name: Contract tests against a running API and worker
         env:
           BASE_URL: http://localhost:8000
         run: |
           uv run python -m app.seed
           uv run uvicorn app.main:app --port 8000 > api.log 2>&1 &
+          # Short, fast matches, so the tests also see innings changes and new matches
+          OVERS_PER_INNINGS=2 BALL_INTERVAL_MS=1000 uv run python -m app.worker.main > worker.log 2>&1 &
           timeout 30 sh -c 'until curl -sf $BASE_URL/api/health; do sleep 1; done'
-          uv run pytest tests/contract -q || (cat api.log; exit 1)
+          uv run pytest tests/contract -q || (cat api.log worker.log; exit 1)
 
   web:
     runs-on: ubuntu-latest

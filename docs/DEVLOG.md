@@ -57,7 +57,10 @@
 | `backend/app/worker/lock.py` | Redis leader lock, so only one worker ever bowls. |
 | `backend/app/worker/simulator.py` | Bowls on fixed deadlines, stores each ball, then publishes it. Continues the same match after a restart. |
 | `backend/app/worker/main.py` | Worker entry point: takes the lock, runs the simulator, stops cleanly when Docker asks. |
-
+| `backend/app/cricket/overs.py` | Which over is open for predictions right now. |
+| `backend/app/services/matches.py` | Database reads for matches, balls and the scorecard. |
+| `backend/app/routers/matches.py` | `GET /api/matches`, `/{id}`, `/{id}/balls?since=` and the admin-only `POST /{id}/simulate`, which sends a command to the worker. |
+| `backend/tests/contract/test_feed.py` | Checks ball order, replay, pace and that the score is right, by adding up the raw balls independently. |
 ### How a ball is born
 1. `Simulator.run()` wakes at the next deadline (every 2.5 s) or when an admin command arrives.
 2. `next_delivery()` in `cricket/engine.py` decides what happens, from the current scorecard.
