@@ -7,20 +7,34 @@ A simulator plays an endless T20 between two made-up teams, so the match with id
 > Work in progress, built 21–26 Dec 2026.
 
 ## Live link
-_Coming on Day 2._
+**https://krikbuzz-live.duckdns.org**
+
+API docs: https://krikbuzz-live.duckdns.org/api/docs
 
 ## Test logins
-These are created automatically at startup (local setup, from `.env.example`):
+These are created automatically at startup:
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@example.com` | `change-me` |
-| Fan | `fan@example.com` | `change-me` |
+| Role | Email | Password (live site) | Password (local setup) |
+|---|---|---|---|
+| Admin | `admin@example.com` | `krik-admin-2026` | `change-me` |
+| Fan | `fan@example.com` | `krik-fan-2026` | `change-me` |
 
 ## Quick start (local)
 1. Copy the settings file: `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`)
 2. `docker compose up -d --build`
 3. Open http://localhost:8080. API docs: http://localhost:8080/api/docs
+
+## Deploying
+You need a Linux server with Docker, ports 80 and 443 open, and a domain that points to it.
+
+```bash
+git clone https://github.com/anshuly0720/krikbuzz-live.git
+cd krikbuzz-live
+bash scripts/init-env.sh your-name.duckdns.org   # once: creates .env with random secrets
+bash scripts/deploy.sh                           # now and after every push
+```
+
+Caddy gets the HTTPS certificate by itself. An update restarts one API instance at a time, and the script only reports success once a fresh ball is coming through.
 
 ## Feature status
 
@@ -45,7 +59,7 @@ uv run pytest                  # unit tests: scoring rules, simulator, security
 uv run pytest tests/contract   # contract tests against the running stack (localhost:8080)
 ```
 
-To run the contract tests against another server, set `BASE_URL`. CI runs both sets on every push.
+To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASSWORD`. CI runs both sets on every push.
 
 ## API decisions
 Where the brief left something open, this is what we chose:
