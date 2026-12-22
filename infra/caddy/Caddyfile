@@ -1,23 +1,54 @@
+{
+	# HTTP/3 needs UDP port 443, which our firewall doesn't open, so don't offer it
+	servers {
+		protocols h1 h2
+	}
+}
+
 # One origin for everything. SITE_ADDRESS is ":80" locally (plain HTTP) and your
 # domain in production, where Caddy gets an HTTPS certificate automatically.
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 
-	# API and WebSocket -> the two FastAPI instances, round-robin, with health checks
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	# API and WebSocket -> the two FastAPI instances, taking turns
 	@backend path /api/* /ws
 	handle @backend {
 		reverse_proxy api-1:8000 api-2:8000 {
 			lb_policy round_robin
 			health_uri /api/health
-			health_interval 5s
+			health_interval 2s
+			# If one instance is restarting, try the other one for up to 5 s
+			# before giving up. This is what keeps deploys invisible to fans.
+			lb_try_duration 5s
+			lb_try_interval 200ms
 		}
 	}
 
 	# Everything else -> the static Next.js export
 	handle {
 		root * /srv/web
+		# File names in /_next/static contain a hash, so browsers may keep them forever;
+		# everything else is re-checked, so a new deploy shows up at once
+		@hashed path /_next/static/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@other not path /_next/static/*
+		header @other Cache-Control "no-cache"
 		file_server
 	}
 
-	header /sw.js Cache-Control "no-cache"
+	# Unknown pages show the site's own 404 page
+	handle_errors 404 {
+		header Cache-Control "no-cache"
+		root * /srv/web
+		rewrite * /404.html
+		file_server
+	}
 }

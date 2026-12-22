@@ -1,0 +1,56 @@
+# Production settings, added on top of docker-compose.yml on the live server.
+# The server's .env turns this on with:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+# so every plain "docker compose ..." command there uses both files.
+
+# Keep at most 30 MB of logs per container, so logs can never fill the disk
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    <<: *logs
+    ports: !reset [] # reachable only from the other containers
+    mem_limit: 512m
+
+  redis:
+    <<: *logs
+    ports: !reset []
+    # Redis holds only short-lived data (lock, rate limits, live messages), so nothing is
+    # written to disk. noeviction: never silently drop the simulator lock.
+    command:
+      ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    mem_limit: 192m
+
+  migrate:
+    <<: *logs
+
+  api-1:
+    <<: *logs
+    mem_limit: 512m
+
+  api-2:
+    <<: *logs
+    mem_limit: 512m
+
+  worker:
+    <<: *logs
+    mem_limit: 384m
+
+  caddy:
+    <<: *logs
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data # HTTPS certificates; keep them between deploys
+      - caddy_config:/config
+    mem_limit: 256m
+
+volumes:
+  caddy_data:
+  caddy_config:
