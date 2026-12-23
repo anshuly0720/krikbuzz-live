@@ -24,6 +24,8 @@ These are created automatically at startup:
 2. `docker compose up -d --build`
 3. Open http://localhost:8080. API docs: http://localhost:8080/api/docs
 
+The AI needs two keys in `.env`, both free and without a payment method: `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com) and `GROQ_API_KEY` from [Groq](https://console.groq.com). Without them everything still works: commentary and summaries use prepared texts, Ask answers the common questions from the scorecard, and the chat relies on the word filter.
+
 ## Deploying
 You need a Linux server with Docker, ports 80 and 443 open, and a domain that points to it.
 
@@ -31,6 +33,7 @@ You need a Linux server with Docker, ports 80 and 443 open, and a domain that po
 git clone https://github.com/anshuly0720/krikbuzz-live.git
 cd krikbuzz-live
 bash scripts/init-env.sh your-name.duckdns.org   # once: creates .env with random secrets
+bash scripts/set-key.sh GEMINI_API_KEY           # once, for the AI (then the same with GROQ_API_KEY)
 bash scripts/deploy.sh                           # now and after every push
 ```
 
@@ -44,19 +47,21 @@ Caddy gets the HTTPS certificate by itself. An update restarts one API instance 
 | M2 | Live feed and scoreboard | ✅ |
 | M3 | Realtime and reconnect replay | ✅ |
 | M4 | Predictions and leaderboard | ✅ |
-| M5 | Fan chat | 🟡 Live chat, rate limit and word filter are done, the AI check is to come |
-| M6 | AI commentary and Ask the match | ❌ |
+| M5 | Fan chat | ✅ |
+| M6 | AI commentary and Ask the match | ✅ |
 | M7 | Product quality | 🟡 Mobile layout, dark mode, error states and keyboard use are done for the finished screens |
 | G1 | Two WebSocket instances with Redis | ✅ |
-| G2 | AI innings summary | ❌ |
+| G2 | AI innings summary | ✅ |
 | Bonus | Offline PWA, wicket push, voice Ask | ❌ |
 
 ## Tests
 Run these from `backend/`:
 
 ```bash
-uv run pytest                  # unit tests: scoring rules, simulator, replay, points, word filter
+uv run pytest                  # unit tests: scoring rules, simulator, replay, points, word filter, AI checks
 uv run pytest tests/contract   # contract tests against the running stack (localhost:8080)
+uv run python -m scripts.eval_ai     # 34 questions and 12 chat messages for the real AI
+uv run python -m scripts.llm_check   # which AI model is fast and good enough for which job
 ```
 
 The website has its own tests, run from `web/`:
@@ -87,6 +92,13 @@ All reports are in [loadtest/results](loadtest/results). To run it yourself, fro
 uv run python ../loadtest/ws_fanout.py --url https://krikbuzz-live.duckdns.org --clients 50
 ```
 
+## How good is the AI?
+`scripts/eval_ai.py` asks 34 questions and works out the right answers from the scorecard. It also sends 12 chat messages, half of them abusive.
+
+First run with the real AI, on 24 Dec 2026: **31 of 34** questions and **12 of 12** messages were right. No invented number got through. Two right answers were refused because our check was too strict, and one question about yesterday got today's number. All three cases are fixed and covered by unit tests.
+
+How the AI is kept from inventing numbers is in [ARCHITECTURE.md](ARCHITECTURE.md#ask-the-match-an-answer-or-a-refusal-never-a-guess).
+
 ## API decisions
 Where the brief left something open, this is what we chose:
 
@@ -110,6 +122,12 @@ Where the brief left something open, this is what we chose:
 - **`GET /api/matches/{id}/predictions`** (logged in) returns your own predictions in the current match and your place. We added it for the website.
 - **Chat:** 1 to 280 characters, 5 messages per 10 seconds for each fan. Blocked messages count too. The sixth returns 429 with `Retry-After`, and a blocked one 422 with `code: "moderated"` and a `reason`.
 - **`GET /api/matches/{id}/chat?limit=50`** returns the latest messages, oldest first. Reading needs no login.
+- **`POST /ask`** needs no login and allows 30 questions a minute. Besides `answer` it returns `source` (`scorecard`: built by code, `ai`: written by AI and checked, `none`) and `refused`.
+- **Ask only knows the current match.** Predictions, opinions and questions about other days or matches are refused.
+- **`commentary` in a ball can be `null` for some seconds.** Then the AI is still writing. The line follows as a `commentary` message with the ball's `ballSeq`, and is stored with the ball. If the AI is too slow, a prepared line takes its place.
+- **`commentarySource`** is `ai` for a line written live, and `prepared` for one from our collection. An AI wrote that collection too, during development, and the names and the shot come from the ball.
+- **The AI only works while somebody is watching.** The match never stops, and the free plans have daily limits.
+- **`GET /api/matches/{id}/summaries`** returns the last three finished innings, newest first. The WebSocket sends new ones as `innings_summary`.
 - **After a run-out, the new batter takes the end of the player who is out.** This is a small simplification of the real rule.
 
 ## Docs

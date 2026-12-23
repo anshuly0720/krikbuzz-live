@@ -136,3 +136,35 @@ Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
 - **Kill the worker on purpose.** After six kills and three restarted matches, every guess had its points or was void, and no points were wrong.
 - **A word filter needs tests in both directions.** Ours missed `f**k` at first, and blocked "you are right, stupid shot".
 - **A correct refusal can look like a bug.** A tap just after the first ball was refused, but the page had already moved on to the next over and lost the message. Now "Too late" stays visible while that over is bowled.
+
+## Day 4 — Thu 24 Dec: the AI features
+
+| File | Why it exists |
+|---|---|
+| `backend/app/ai/catalog.py` | Which AI models we use, their free limits, and which job gets which share. |
+| `backend/app/ai/llm.py`, `setup.py` | Ask one model after another until one answers. Counts requests, gives failing models a break, logs every request. |
+| `backend/app/ai/direct.py` | Answers common questions from the scorecard, without any AI. |
+| `backend/app/ai/facts.py` | The scorecard as a short text: everything the AI may know. |
+| `backend/app/ai/grounding.py` | Compares every number and name in an AI text with the facts. |
+| `backend/app/ai/ask.py`, `backend/app/routers/ask.py` | "Ask the match" from the question to the answer or refusal, and the API for it. |
+| `backend/app/ai/commentary.py`, `lines.json` | What the AI is told about a ball, the check of its line, and the prepared lines. |
+| `backend/app/ai/summary.py` | The innings summary: built by code first, then a checked AI version. |
+| `backend/app/moderation/ai.py` | The AI's look at a chat message, after the word filter. |
+| `backend/app/worker/writers.py` | Writes commentary and summaries next to the simulator, without ever slowing it down. |
+| `backend/app/ai/fake.py` | Stands in for the AI in tests and CI. |
+| `backend/scripts/llm_check.py`, `eval_ai.py` | Which model fits which job, and how good the whole thing is with the real AI. |
+| `scripts/set-key.sh` | Puts an AI key on the server without showing it on the screen. |
+| `web/components/AskPanel.tsx`, `SummaryCard.tsx` | The Ask tab and the summary of the last innings. |
+
+### How a question becomes an answer
+1. `ask_the_match()` in `routers/ask.py` checks the length and the rate limit, and loads the balls of this match.
+2. `ask()` in `ai/ask.py` refuses predictions and other days, then tries `answer_directly()`.
+3. If no rule knows the question, `match_facts()` collects the facts, and `Llm.ask()` walks through the models until one answers.
+4. `check()` puts the answer through `Grounding.problems()`. An empty list means that every number and name is in the facts.
+5. The browser shows where the answer comes from: read from the scorecard, or written by AI and checked.
+
+### What we learned
+- **Measure before you plan.** We wanted AI commentary for every ball. Then a test showed that the generous free model was overloaded and the fast one allowed 100 requests a day. Now each job gets the model that fits, and prepared lines fill the gaps.
+- **A check can be too strict.** With the real AI, two right answers were refused: one repeated "at least 5 balls" from the question, and one began with a Hindi word that looked like a name. Both are tests now.
+- **An AI doesn't notice what you'd expect.** Asked how many runs someone scored yesterday, it gave today's number. Code refuses such questions before the AI sees them.
+- **"Too many requests" is not a failure.** We first gave a busy model a longer and longer break, although it had told us to come back in a few seconds.
