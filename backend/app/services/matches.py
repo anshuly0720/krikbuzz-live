@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cricket.fold import Scorecard, fold
-from app.cricket.model import make_setup
+from app.cricket.model import MatchSetup, make_setup
 from app.errors import api_error
 from app.models import Ball, Match
 
@@ -30,11 +30,17 @@ async def latest_ball(session: AsyncSession, match_id: str) -> Ball | None:
     )
 
 
-async def load_scorecard(session: AsyncSession, match: Match) -> tuple[Scorecard, int]:
-    """The scorecard of the match being played now, and the seq of its last ball."""
+async def balls_of_current_match(
+    session: AsyncSession, match: Match
+) -> tuple[list[Ball], MatchSetup]:
     rows = await session.scalars(
         select(Ball).where(Ball.match_id == match.id, Ball.loop == match.loop).order_by(Ball.seq)
     )
-    balls = list(rows)
     setup = make_setup(match.batting_first or match.team_a, match.overs_per_innings)
+    return list(rows), setup
+
+
+async def load_scorecard(session: AsyncSession, match: Match) -> tuple[Scorecard, int]:
+    """The scorecard of the match being played now, and the seq of its last ball."""
+    balls, setup = await balls_of_current_match(session, match)
     return fold(balls, setup), balls[-1].seq if balls else 0

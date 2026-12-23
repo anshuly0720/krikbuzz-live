@@ -11,7 +11,7 @@ import logging
 import random
 import time
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from redis.asyncio import Redis
@@ -23,9 +23,10 @@ from app.cricket.engine import next_delivery
 from app.cricket.fold import Scorecard, fold
 from app.cricket.model import Delivery, MatchSetup, load_teams, make_setup
 from app.cricket.overs import finished_overs
-from app.models import Ball, Match, Over, Prediction
+from app.models import Ball, InningsSummary, LlmCall, Match, Over, Prediction
 from app.realtime.messages import COMMAND_CHANNEL, ball_message, publish
 from app.services.predictions import refresh_leaderboard, settle_overs, void_old_overs
+from app.worker.writers import Writers
 
 log = logging.getLogger("simulator")
 
@@ -55,10 +56,15 @@ class State:
 
 class Simulator:
     def __init__(
-        self, sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, settings: Settings
+        self,
+        sessionmaker: async_sessionmaker[AsyncSession],
+        redis: Redis,
+        settings: Settings,
+        writers: Writers,
     ) -> None:
         self.sessionmaker = sessionmaker
         self.redis = redis
+        self.writers = writers
         self.overs = settings.overs_per_innings
         self.interval = clamp_interval(settings.ball_interval_ms)
         self.rng = random.Random(settings.sim_seed)
@@ -130,8 +136,9 @@ class Simulator:
         if self.state is None:
             async with self.sessionmaker() as session:
                 self.state = await self._load(session)
-        if self.settle_due:
-            await self._settle()  # left over from a restart or an error
+        if self.settle_due:  # left over from a restart or an error
+            await self._settle()
+            await self.writers.innings_ended(self.state)
 
         messages: list[dict[str, Any]] = []
         async with self.sessionmaker() as session, session.begin():
@@ -145,12 +152,16 @@ class Simulator:
 
             balls = [*state.balls, delivery]
             card = fold(balls, state.setup)
+            seq = state.last_seq + 1
+            line = self.writers.line_for(delivery, seq)
             ball = Ball(
                 **asdict(delivery),
                 match_id=MATCH_ID,
-                seq=state.last_seq + 1,
+                seq=seq,
                 loop=state.loop,
                 score=card.innings[delivery.innings - 1].score(),
+                commentary=line,
+                commentary_source="prepared" if line else None,
                 created_at=datetime.now(UTC),
             )
             session.add(ball)
@@ -163,8 +174,12 @@ class Simulator:
             messages.append({"type": "match_end", "loop": state.loop, "result": card.result})
         for message in messages:
             await publish(self.redis, MATCH_ID, message)
+        if line is None:
+            self.writers.hand_over(delivery, ball.seq)
         if delivery.over in finished_overs(card.innings[delivery.innings - 1]):
             await self._settle()
+            if card.innings[delivery.innings - 1].complete:
+                await self.writers.innings_ended(self.state)
 
     async def _settle(self) -> None:
         """Give out the points for finished overs, and tell the fans.
@@ -277,4 +292,11 @@ class Simulator:
             await session.execute(
                 delete(Over).where(Over.match_id == MATCH_ID, Over.loop < loop, ~predicted)
             )
+            await session.execute(
+                delete(InningsSummary).where(
+                    InningsSummary.match_id == MATCH_ID, InningsSummary.loop < loop - 1
+                )
+            )
+            week_ago = datetime.now(UTC) - timedelta(days=7)
+            await session.execute(delete(LlmCall).where(LlmCall.created_at < week_ago))
             self.delete_old_loops_at = float("inf")  # until the next loop starts

@@ -31,6 +31,11 @@ def get_redis(request: Request) -> Redis:
     return request.app.state.redis
 
 
+def client_ip(request: Request) -> str:
+    # Caddy sets X-Forwarded-For and uvicorn (--proxy-headers) turns it into client.host
+    return request.client.host if request.client else "unknown"
+
+
 Session = Annotated[AsyncSession, Depends(get_session)]
 RedisClient = Annotated[Redis, Depends(get_redis)]
 
@@ -51,6 +56,16 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def token_owner(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> int | None:
+    """The id in a valid token, or None. For routes that work without a login too."""
+    return read_token(credentials.credentials) if credentials else None
+
+
+OptionalUserId = Annotated[int | None, Depends(token_owner)]
 
 
 async def require_admin(user: CurrentUser) -> User:

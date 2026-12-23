@@ -11,6 +11,7 @@ from app.cricket.overs import next_open_over
 from app.deps import AdminUser, RedisClient, Session
 from app.errors import api_error, too_many_requests
 from app.models import Match
+from app.realtime import viewers
 from app.realtime.messages import COMMAND_CHANNEL, ball_message
 from app.services import ratelimit
 from app.services.matches import balls_after, get_match, latest_ball, load_scorecard
@@ -63,10 +64,15 @@ async def match_detail(match_id: str, session: Session) -> dict[str, Any]:
 
 @router.get("/{match_id}/balls")
 async def match_balls(
-    match_id: str, session: Session, since: Annotated[int, Query(le=MAX_SEQ)] = 0
+    match_id: str,
+    session: Session,
+    redis: RedisClient,
+    since: Annotated[int, Query(le=MAX_SEQ)] = 0,
 ) -> dict[str, Any]:
     """Contract: every stored ball with seq > since, in order. A negative `since` means 0."""
     await get_match(session, match_id)
+    if since > 0:
+        await viewers.note_polling(redis, match_id)
     balls = await balls_after(session, match_id, max(since, 0))
     return {"balls": [ball_message(ball) for ball in balls]}
 

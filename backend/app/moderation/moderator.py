@@ -1,6 +1,7 @@
 """Decides whether a chat message may be shown. Checks run in order; the first "no" wins.
 
-Today there is one check, the word list. The AI check joins the chain on Day 4.
+First the word list (local.py), which is instant. Then the AI (ai.py), for what words alone
+don't show.
 """
 
 from collections.abc import Sequence

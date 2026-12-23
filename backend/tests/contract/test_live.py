@@ -34,6 +34,11 @@ def read_balls(socket: ClientConnection, count: int) -> list[dict]:
     return balls
 
 
+def without_commentary(balls: list[dict]) -> list[dict]:
+    """The line for a ball can arrive a moment later. Everything else is fixed from the start."""
+    return [{k: v for k, v in ball.items() if "commentary" not in k} for ball in balls]
+
+
 def assert_no_gaps(balls: list[dict], first: int) -> None:
     assert [b["seq"] for b in balls] == list(range(first, first + len(balls)))
 
@@ -54,7 +59,8 @@ def test_since_zero_replays_everything_first(api: httpx.Client) -> None:
     with open_feed("matchId=demo&since=0") as socket:
         replayed = read_balls(socket, len(stored))
     if replayed[0]["seq"] == stored[0]["seq"]:  # unless an old match was deleted in between
-        assert replayed == stored  # exactly the same balls as GET /balls
+        # exactly the same balls as GET /balls
+        assert without_commentary(replayed) == without_commentary(stored)
     assert_no_gaps(replayed, replayed[0]["seq"])
 
 
@@ -85,7 +91,7 @@ def test_every_instance_sends_the_same_balls(api: httpx.Client) -> None:
                 feeds[message["instance"]] = (before_hello + read_balls(socket, 1))[:2]
     if len(feeds) < 2:
         pytest.skip("only one API instance is running here")
-    first, second = feeds.values()
+    first, second = map(without_commentary, feeds.values())
     assert first == second
 
 

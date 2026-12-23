@@ -4,7 +4,10 @@ import time
 
 import pytest
 
+from app.ai.llm import AiUnavailable
+from app.moderation.ai import ai_check
 from app.moderation.local import find_abuse
+from app.moderation.moderator import Blocked, Moderator, word_list
 
 BLOCKED = {
     "abuse": [
@@ -45,3 +48,41 @@ def test_no_message_can_keep_the_filter_busy(text: str) -> None:
     started = time.perf_counter()
     find_abuse(text)
     assert time.perf_counter() - started < 0.05
+
+
+class Robot:
+    """An AI that always gives the same reply, or none."""
+
+    def __init__(self, reply: dict | None) -> None:
+        self.reply, self.asked = reply, []
+
+    async def ask(self, job, system: str, user: str) -> dict:
+        self.asked.append(user)
+        if self.reply is None:
+            raise AiUnavailable
+        return self.reply
+
+
+async def verdict(reply: dict | None, text: str) -> tuple[Blocked | None, int]:
+    robot = Robot(reply)
+    return await Moderator([word_list, ai_check(robot)]).check(text), len(robot.asked)
+
+
+async def test_the_ai_blocks_what_the_word_list_misses() -> None:
+    no = {"allowed": False, "category": "hate"}
+    assert await verdict(no, "nobody wants your kind here") == (Blocked("hate", "llm"), 1)
+
+
+async def test_the_ai_is_not_asked_about_clear_cases() -> None:
+    assert await verdict({"allowed": True}, "fuck off") == (Blocked("abuse", "local"), 0)
+    assert await verdict({"allowed": False}, "4 6 4 \U0001f525") == (None, 0)
+
+
+@pytest.mark.parametrize("reply", [None, {}, {"allowed": "no"}, {"allowed": True}])
+async def test_without_a_clear_no_the_message_goes_through(reply: dict | None) -> None:
+    assert (await verdict(reply, "What a shot!"))[0] is None
+
+
+async def test_an_unknown_reason_is_never_shown() -> None:
+    reply = {"allowed": False, "category": "<script>"}
+    assert (await verdict(reply, "something rude"))[0] == Blocked("abuse", "llm")

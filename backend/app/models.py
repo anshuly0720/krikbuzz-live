@@ -92,7 +92,7 @@ class Ball(Base):
     shot: Mapped[str | None]
     score: Mapped[dict[str, Any]] = mapped_column(JSONB)  # the scoreboard right after this ball
     commentary: Mapped[str | None]  # filled in later, so it never blocks the live feed
-    commentary_source: Mapped[str | None]  # ai | fallback
+    commentary_source: Mapped[str | None]  # ai | prepared
     created_at: Mapped[CreatedAt]
 
 
@@ -177,7 +177,7 @@ class InningsSummary(Base):
     innings: Mapped[int]
     headline: Mapped[str]
     highlights: Mapped[list[Any]] = mapped_column(JSONB)  # three short strings
-    source: Mapped[str]  # ai | fallback
+    source: Mapped[str]  # ai | prepared
     created_at: Mapped[CreatedAt]
 
 

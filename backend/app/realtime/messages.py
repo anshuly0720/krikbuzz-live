@@ -9,7 +9,7 @@ from typing import Any
 
 from redis.asyncio import Redis
 
-from app.models import Ball
+from app.models import Ball, InningsSummary
 
 COMMAND_CHANNEL = "cmd:simulator"  # API -> worker
 
@@ -39,7 +39,18 @@ def ball_message(ball: Ball) -> dict[str, Any]:
         "shot": ball.shot,
         "score": ball.score,
         "commentary": ball.commentary,
+        "commentarySource": ball.commentary_source,
         "ts": int(ball.created_at.timestamp() * 1000),
+    }
+
+
+def summary_out(row: InningsSummary) -> dict[str, Any]:
+    return {
+        "loop": row.loop,
+        "innings": row.innings,
+        "headline": row.headline,
+        "highlights": row.highlights,
+        "source": row.source,
     }
 
 

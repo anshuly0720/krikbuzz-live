@@ -11,12 +11,15 @@ import signal
 
 from redis.asyncio import Redis
 
+from app.ai.setup import make_llm
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
 from app.worker.lock import LeaderLock
-from app.worker.simulator import Simulator
+from app.worker.simulator import MATCH_ID, Simulator
+from app.worker.writers import Writers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # one line for every AI request is too much
 log = logging.getLogger("worker")
 
 
@@ -37,13 +40,18 @@ async def main() -> None:
     engine = make_engine(settings.database_url)
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     lock = LeaderLock(redis)
-    simulator = Simulator(make_sessionmaker(engine), redis, settings)
+    sessionmaker = make_sessionmaker(engine)
+    llm = make_llm(settings, redis, sessionmaker)
+    writers = Writers(MATCH_ID, llm, sessionmaker, redis)
+    simulator = Simulator(sessionmaker, redis, settings, writers)
 
     async def bowl_when_leader() -> None:
         log.info("waiting for the simulator lock")
         await lock.acquire()
         log.info("this worker is the leader")
-        await asyncio.gather(lock.keep(), simulator.listen_for_commands(), simulator.run())
+        await asyncio.gather(
+            lock.keep(), simulator.listen_for_commands(), simulator.run(), writers.run()
+        )
 
     tasks = [asyncio.create_task(bowl_when_leader()), asyncio.create_task(stop.wait())]
     try:
@@ -57,6 +65,7 @@ async def main() -> None:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await lock.release()
+        await llm.close()
         await redis.aclose()
         await engine.dispose()
 

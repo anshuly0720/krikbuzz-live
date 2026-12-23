@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.deps import CurrentUser, RedisClient, Session
+from app.deps import CurrentUser, RedisClient, Session, client_ip
 from app.errors import api_error, too_many_requests
 from app.models import User
 from app.schemas import AuthOut, LoginIn, SignupIn, UserOut
@@ -18,18 +18,13 @@ FAILED_LOGINS = 10  # per email and IP address...
 FAILED_LOGIN_WINDOW = 300  # ...within 5 minutes
 
 
-def _client_ip(request: Request) -> str:
-    # Caddy sets X-Forwarded-For and uvicorn (--proxy-headers) turns it into client.host
-    return request.client.host if request.client else "unknown"
-
-
 def _auth_response(user: User) -> AuthOut:
     return AuthOut(token=create_token(user.id, user.role), user=UserOut.model_validate(user))
 
 
 @router.post("/signup", status_code=201)
 async def signup(body: SignupIn, request: Request, session: Session, redis: RedisClient) -> AuthOut:
-    wait = await ratelimit.hit(redis, f"signup:{_client_ip(request)}", SIGNUPS_PER_MINUTE, 60)
+    wait = await ratelimit.hit(redis, f"signup:{client_ip(request)}", SIGNUPS_PER_MINUTE, 60)
     if wait:
         raise too_many_requests(wait)
 
@@ -50,7 +45,7 @@ async def signup(body: SignupIn, request: Request, session: Session, redis: Redi
 
 @router.post("/login")
 async def login(body: LoginIn, request: Request, session: Session, redis: RedisClient) -> AuthOut:
-    fail_key = f"login-fail:{body.email}:{_client_ip(request)}"
+    fail_key = f"login-fail:{body.email}:{client_ip(request)}"
     if int(await redis.get(fail_key) or 0) >= FAILED_LOGINS:
         raise too_many_requests(max(1, await redis.ttl(fail_key)))
 
