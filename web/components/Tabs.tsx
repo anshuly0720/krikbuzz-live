@@ -63,7 +63,7 @@ export default function Tabs({ label, tabs, active, onSelect }: Props) {
               aria-controls={`panel-${tab.id}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => select(tab.id)}
-              className={`min-h-12 shrink-0 border-b-4 px-2.5 font-semibold sm:px-4 ${
+              className={`min-h-12 shrink-0 border-b-4 px-[0.56rem] font-semibold sm:px-4 ${
                 selected ? "border-link text-ink" : "border-transparent text-muted hover:text-ink"
               }`}
             >

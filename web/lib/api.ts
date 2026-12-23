@@ -4,9 +4,11 @@
  * /api and /ws on). In local `npm run dev` it is http://localhost:8080.
  */
 import type {
+  Answer,
   Ball,
   Bucket,
   ChatMessage,
+  InningsSummary,
   LeaderRow,
   MatchInfo,
   MatchSummary,
@@ -57,8 +59,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 const bearer = (token?: string): Record<string, string> =>
   token ? { Authorization: `Bearer ${token}` } : {};
 
-function post<T>(path: string, body: unknown, token?: string): Promise<T> {
+function post<T>(
+  path: string,
+  body: unknown,
+  token?: string,
+  init: RequestInit = {},
+): Promise<T> {
   return request<T>(path, {
+    ...init,
     method: "POST",
     headers: { "Content-Type": "application/json", ...bearer(token) },
     body: JSON.stringify(body),
@@ -96,6 +104,15 @@ export const getChat = async (id: string) =>
 
 export const sendChat = async (id: string, token: string, text: string) =>
   (await post<{ message: ChatMessage }>(`/api/matches/${id}/chat`, { text }, token)).message;
+
+export const getSummaries = async (id: string) =>
+  (await request<{ summaries: InningsSummary[] }>(`/api/matches/${id}/summaries`)).summaries;
+
+/** The server gives up on the AI after 9 seconds, so we wait a little longer than that. */
+export const ask = (id: string, question: string, token?: string) =>
+  post<Answer>(`/api/matches/${id}/ask`, { question }, token, {
+    signal: AbortSignal.timeout(14_000),
+  });
 
 export type Session = { token: string; user: User };
 

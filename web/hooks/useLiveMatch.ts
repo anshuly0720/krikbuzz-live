@@ -3,10 +3,21 @@
 /** Loads a match and keeps it live. Everything the match screen shows comes from here. */
 import { useEffect, useReducer, useState } from "react";
 
-import { ApiError, getBalls, getChat, getLeaderboard, getMatch, liveUrl } from "@/lib/api";
+import {
+  ApiError,
+  getBalls,
+  getChat,
+  getLeaderboard,
+  getMatch,
+  getSummaries,
+  liveUrl,
+} from "@/lib/api";
 import { LiveConnection, type Socket, type Status } from "@/lib/connection";
 import { EMPTY, reduce, type LiveState } from "@/lib/live";
 import type { Ball, ChatMessage } from "@/lib/types";
+
+/** Balls we ask for again, because the AI may have written their lines while we were away. */
+const BALLS_AGAIN = 6;
 
 export type LiveMatch = LiveState & {
   status: Status;
@@ -27,6 +38,7 @@ export function useLiveMatch(matchId: string): LiveMatch {
     let ready = false;
     let lastSeq = 0;
     let knownLoop = 0; // the match whose teams and toss we know
+    let restLoaded = false;
 
     function track(balls: Ball[]) {
       const newest = balls.at(-1);
@@ -51,6 +63,7 @@ export function useLiveMatch(matchId: string): LiveMatch {
 
     /** What balls don't tell us. Needed at the start and after every time we were away. */
     function loadTheRest() {
+      restLoaded = true;
       getChat(matchId).then(
         (messages) => !stopped && dispatch({ type: "chat", messages }),
         () => {},
@@ -59,19 +72,26 @@ export function useLiveMatch(matchId: string): LiveMatch {
         (leaderboard) => !stopped && dispatch({ type: "leaderboard", leaderboard }),
         () => {},
       );
+      getSummaries(matchId).then(
+        (summaries) => !stopped && dispatch({ type: "summaries", summaries }),
+        () => {},
+      );
     }
 
     const connection = new LiveConnection({
       open: (since) => new WebSocket(liveUrl(matchId, since)) as unknown as Socket,
       lastSeq: () => lastSeq,
-      onStatus: (next) =>
+      onStatus: (next) => {
         // While normal requests work, "slow" stays true until the connection is really back
-        setStatus((now) => (now === "slow" && next === "reconnecting" ? now : next)),
+        setStatus((now) => (now === "slow" && next === "reconnecting" ? now : next));
+        // Normally this waits for the connection. If that fails, chat and the rest come first.
+        if (next === "reconnecting" && !restLoaded) loadTheRest();
+      },
       onBalls: addBalls,
       onStillFailing: () => {
         // Some office and school networks block WebSockets. Normal requests still get through,
         // so those fans see every ball too, a few seconds later.
-        getBalls(matchId, lastSeq).then(
+        getBalls(matchId, Math.max(0, lastSeq - BALLS_AGAIN)).then(
           (balls) => {
             if (stopped) return;
             addBalls(balls);
@@ -85,7 +105,16 @@ export function useLiveMatch(matchId: string): LiveMatch {
         if (message.type === "viewers") dispatch({ type: "viewers", count: message.count });
         if (message.type === "chat") dispatch({ type: "chat", messages: [message.message] });
         if (message.type === "leaderboard") dispatch(message);
+        if (message.type === "commentary") dispatch({ type: "commentary", line: message });
+        if (message.type === "innings_summary")
+          dispatch({ type: "summaries", summaries: [message] });
         if (message.type === "hello") {
+          if (restLoaded) {
+            getBalls(matchId, Math.max(0, lastSeq - BALLS_AGAIN)).then(
+              (balls) => !stopped && addBalls(balls),
+              () => {},
+            );
+          }
           loadTheRest();
           dispatch({ type: "viewers", count: Math.max(1, message.viewers) });
           if (message.lastSeq < lastSeq) startOver(); // the server's data was reset: start over

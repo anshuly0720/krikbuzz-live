@@ -1,6 +1,13 @@
 /** What the match screen knows, and how each message changes it. Pure functions, no network. */
 import { buildScorecard, type Setup } from "@/lib/scorecard";
-import type { Ball, ChatMessage, LeaderRow, MatchInfo } from "@/lib/types";
+import type {
+  Ball,
+  ChatMessage,
+  Commentary,
+  InningsSummary,
+  LeaderRow,
+  MatchInfo,
+} from "@/lib/types";
 
 export type LiveState = {
   match: MatchInfo | null;
@@ -10,9 +17,11 @@ export type LiveState = {
   lastResult: string | null; // how the previous match ended
   chat: ChatMessage[] | null; // oldest first; null = not loaded yet
   leaderboard: LeaderRow[] | null;
+  summaries: InningsSummary[]; // newest first
 };
 
 const CHAT_KEPT = 200;
+const SUMMARIES_KEPT = 4;
 
 export const EMPTY: LiveState = {
   match: null,
@@ -22,6 +31,7 @@ export const EMPTY: LiveState = {
   lastResult: null,
   chat: null,
   leaderboard: null,
+  summaries: [],
 };
 
 export type Action =
@@ -30,7 +40,9 @@ export type Action =
   | { type: "balls"; balls: Ball[] }
   | { type: "viewers"; count: number }
   | { type: "chat"; messages: ChatMessage[] }
-  | { type: "leaderboard"; leaderboard: LeaderRow[] };
+  | { type: "leaderboard"; leaderboard: LeaderRow[] }
+  | { type: "commentary"; line: Commentary }
+  | { type: "summaries"; summaries: InningsSummary[] };
 
 /** Null while we don't know who bats first in this match (a new one has just started). */
 export function setupOf(match: MatchInfo | null, loop: number | undefined): Setup | null {
@@ -45,8 +57,17 @@ export function setupOf(match: MatchInfo | null, loop: number | undefined): Setu
 function addBalls(state: LiveState, balls: Ball[]): LiveState {
   let { lastSeq, lastResult } = state;
   let current = [...state.balls];
+  let newLines = false;
   for (const ball of balls) {
-    if (ball.seq <= lastSeq) continue; // we have it already
+    if (ball.seq <= lastSeq) {
+      // We have it already, but maybe without the line that the AI wrote a moment later
+      const index = ball.commentary ? current.findIndex((b) => b.seq === ball.seq) : -1;
+      if (index >= 0 && !current[index].commentary) {
+        current[index] = ball;
+        newLines = true;
+      }
+      continue;
+    }
     lastSeq = ball.seq;
     const loop = current.at(-1)?.loop;
     if (loop !== undefined && ball.loop !== loop) {
@@ -57,7 +78,21 @@ function addBalls(state: LiveState, balls: Ball[]): LiveState {
     }
     current.push(ball);
   }
-  return lastSeq === state.lastSeq ? state : { ...state, balls: current, lastSeq, lastResult };
+  if (lastSeq === state.lastSeq && !newLines) return state;
+  return { ...state, balls: current, lastSeq, lastResult };
+}
+
+function addLine(balls: Ball[], { ballSeq, text, source }: Commentary): Ball[] {
+  return balls.map((ball) =>
+    ball.seq === ballSeq ? { ...ball, commentary: text, commentarySource: source } : ball,
+  );
+}
+
+/** The AI's version of a summary replaces the first one, which our code built. */
+function addSummaries(known: InningsSummary[], summaries: InningsSummary[]): InningsSummary[] {
+  const id = (s: InningsSummary) => s.loop * 10 + s.innings;
+  const byId = new Map([...known, ...summaries].map((summary) => [id(summary), summary]));
+  return [...byId.values()].sort((a, b) => id(b) - id(a)).slice(0, SUMMARIES_KEPT);
 }
 
 /** Messages arrive live, from the history and as the answer to our own: keep each one once. */
@@ -83,5 +118,9 @@ export function reduce(state: LiveState, action: Action): LiveState {
       return { ...state, chat: addChat(state.chat ?? [], action.messages) };
     case "leaderboard":
       return { ...state, leaderboard: action.leaderboard };
+    case "commentary":
+      return { ...state, balls: addLine(state.balls, action.line) };
+    case "summaries":
+      return { ...state, summaries: addSummaries(state.summaries, action.summaries) };
   }
 }

@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react";
 
+import AskPanel from "@/components/AskPanel";
 import BallFeed from "@/components/BallFeed";
 import ChatPanel from "@/components/ChatPanel";
 import LeaderboardPanel from "@/components/LeaderboardPanel";
 import PredictPanel from "@/components/PredictPanel";
 import { BoardDetails, ScoreStrip } from "@/components/Scoreboard";
 import ScorecardTables from "@/components/ScorecardTables";
+import SummaryCard from "@/components/SummaryCard";
 import Tabs, { type Tab } from "@/components/Tabs";
 import { useHashTab } from "@/hooks/useHashTab";
 import { useLiveMatch } from "@/hooks/useLiveMatch";
@@ -18,7 +20,7 @@ import { finishedOvers } from "@/lib/predictions";
 import { buildScorecard } from "@/lib/scorecard";
 import { useSession } from "@/lib/session";
 
-const TABS = ["live", "predict", "chat", "leaders", "card"];
+const TABS = ["live", "ask", "predict", "chat", "leaders", "card"];
 
 /** Same shape as the real screen, so nothing jumps when the data arrives. */
 function Loading() {
@@ -68,7 +70,31 @@ export default function MatchCentre({ matchId }: { matchId: string }) {
   const unread = live.chat?.filter((message) => message.id > (readUntil ?? 0)).length ?? 0;
 
   const tabs: Tab[] = [
-    { id: "live", label: "Balls", content: <BallFeed balls={balls} setup={setup} /> },
+    {
+      id: "live",
+      label: "Balls",
+      content: (
+        <>
+          <SummaryCard
+            summaries={live.summaries}
+            loop={newest?.loop}
+            innings={scorecard.innings.length}
+          />
+          <BallFeed balls={balls} setup={setup} />
+        </>
+      ),
+    },
+    {
+      id: "ask",
+      label: "Ask",
+      content: (
+        <AskPanel
+          matchId={matchId}
+          session={session}
+          overs={scorecard.innings.at(-1)?.overs ?? "0.0"}
+        />
+      ),
+    },
     {
       id: "predict",
       label: "Predict",

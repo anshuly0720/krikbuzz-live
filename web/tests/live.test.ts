@@ -47,6 +47,52 @@ describe("balls", () => {
   });
 });
 
+describe("commentary", () => {
+  const seq = balls[3].seq;
+  const waiting = { ...balls[3], commentary: null, commentarySource: null };
+  const start = reduce(EMPTY, {
+    type: "loaded",
+    match,
+    balls: [...balls.slice(0, 3), waiting, balls[4]],
+  });
+  const lineOf = (state: LiveState) => state.balls.find((b) => b.seq === seq)?.commentary;
+
+  it("can arrive after its ball", () => {
+    const line = { ballSeq: seq, text: "What a shot!", source: "ai" as const };
+    const state = reduce(start, { type: "commentary", line });
+    expect(lineOf(start)).toBeNull();
+    expect(lineOf(state)).toBe("What a shot!");
+    expect(seqs(state)).toEqual(seqs(start));
+  });
+
+  it("is picked up when a ball is loaded again, for example after a tunnel", () => {
+    const again = { ...waiting, commentary: "Back again!", commentarySource: "ai" as const };
+    const state = reduce(start, { type: "balls", balls: [again, balls[4]] });
+    expect(lineOf(state)).toBe("Back again!");
+    expect(seqs(state)).toEqual(seqs(start));
+    // A line we already show is never taken away or changed
+    const without = reduce(state, { type: "balls", balls: [waiting] });
+    expect(without).toBe(state);
+  });
+});
+
+describe("summaries", () => {
+  const summary = (loop: number, innings: number, source: "ai" | "prepared") => ({
+    loop,
+    innings,
+    headline: `${source} ${loop}.${innings}`,
+    highlights: ["a", "b", "c"],
+    source,
+  });
+
+  it("are kept newest first, and the AI's version replaces the first one", () => {
+    let state = reduce(EMPTY, { type: "summaries", summaries: [summary(7, 1, "prepared")] });
+    state = reduce(state, { type: "summaries", summaries: [summary(6, 2, "ai")] });
+    state = reduce(state, { type: "summaries", summaries: [summary(7, 1, "ai")] });
+    expect(state.summaries.map((s) => s.headline)).toEqual(["ai 7.1", "ai 6.2"]);
+  });
+});
+
 describe("setupOf", () => {
   it("names both teams, whoever bats first", () => {
     expect(setupOf(match, 1)).toMatchObject(setup);

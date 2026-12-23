@@ -57,6 +57,9 @@ export default function BallFeed({ balls, setup }: { balls: Ball[]; setup: Setup
 
   return (
     <div>
+      <p className="px-4 py-2 text-sm text-muted">
+        Commentary by AI, which is told only what happened on each ball.
+      </p>
       {overs.slice(0, shown).map(({ key, innings, over, balls: inOver }) => {
         const { runs, wickets } = inOver[0].score;
         const scored = inOver.reduce((sum, ball) => sum + ball.runs, 0);

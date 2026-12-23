@@ -31,7 +31,8 @@ export type Ball = {
   wicket: Wicket | null;
   shot: string | null;
   score: Score; // after this ball
-  commentary: string | null;
+  commentary: string | null; // null: the AI is still writing it
+  commentarySource: "ai" | "prepared" | null;
   ts: number;
 };
 
@@ -77,6 +78,23 @@ export type LeaderRow = {
 
 export type ChatMessage = { id: number; userId: number; name: string; text: string; ts: number };
 
+/** A finished innings in a headline and three sentences. */
+export type InningsSummary = {
+  loop: number;
+  innings: number;
+  headline: string;
+  highlights: string[];
+  source: "ai" | "prepared"; // prepared: built from the scorecard by our code
+};
+
+export type Commentary = { ballSeq: number; text: string; source: "ai" | "prepared" };
+
+export type Answer = {
+  answer: string;
+  source: "scorecard" | "ai" | "none";
+  refused: boolean;
+};
+
 export type ServerMessage =
   | Ball
   | { type: "hello"; matchId: string; instance: string; lastSeq: number; viewers: number }
@@ -84,5 +102,7 @@ export type ServerMessage =
   | { type: "chat"; message: ChatMessage }
   | { type: "leaderboard"; leaderboard: LeaderRow[] }
   | (OverRef & { type: "over_complete"; loop: number; runs: number; bucket: Bucket })
+  | ({ type: "commentary" } & Commentary)
+  | ({ type: "innings_summary" } & InningsSummary)
   | { type: "loop_start"; loop: number }
   | { type: "match_end"; loop: number; result: string };
