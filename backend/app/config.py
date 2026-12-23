@@ -7,7 +7,7 @@ your machine against the Docker Postgres/Redis (host ports 5433 and 6380).
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,7 +19,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://krik:change-me@localhost:5433/krikbuzz"
     redis_url: str = "redis://localhost:6380/0"
     cors_origins: str = ""  # comma-separated, e.g. "http://localhost:3000"
-    fake_llm: bool = False
+
+    # AI. Without a key, that provider is skipped; without any, the fallbacks answer.
+    gemini_api_key: SecretStr = SecretStr("")  # SecretStr: printing the settings shows ****
+    groq_api_key: SecretStr = SecretStr("")
+    fake_llm: bool = False  # tests and CI: fixed answers, no network
 
     # Login tokens. The API refuses to start with a secret that is too short to be safe.
     jwt_secret: str = Field(default="change-me-change-me-change-me-change-me", min_length=32)
