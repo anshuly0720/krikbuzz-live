@@ -13,7 +13,7 @@ export function ScoreStrip({ live, scorecard }: Props) {
   return (
     <section
       aria-label="Score"
-      className="sticky top-0 z-10 bg-board px-4 pb-3 pt-2 text-chalk lg:static lg:rounded-t-lg lg:pt-4"
+      className="sticky top-0 z-10 h-[var(--strip)] bg-board px-4 pt-2 text-chalk lg:static lg:h-auto lg:rounded-t-lg lg:pb-3 lg:pt-4"
     >
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="truncate text-lg font-bold">{card.battingTeam}</h2>

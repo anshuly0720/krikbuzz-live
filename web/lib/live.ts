@@ -1,6 +1,6 @@
 /** What the match screen knows, and how each message changes it. Pure functions, no network. */
 import { buildScorecard, type Setup } from "@/lib/scorecard";
-import type { Ball, MatchInfo } from "@/lib/types";
+import type { Ball, ChatMessage, LeaderRow, MatchInfo } from "@/lib/types";
 
 export type LiveState = {
   match: MatchInfo | null;
@@ -8,7 +8,11 @@ export type LiveState = {
   lastSeq: number;
   viewers: number | null;
   lastResult: string | null; // how the previous match ended
+  chat: ChatMessage[] | null; // oldest first; null = not loaded yet
+  leaderboard: LeaderRow[] | null;
 };
+
+const CHAT_KEPT = 200;
 
 export const EMPTY: LiveState = {
   match: null,
@@ -16,13 +20,17 @@ export const EMPTY: LiveState = {
   lastSeq: 0,
   viewers: null,
   lastResult: null,
+  chat: null,
+  leaderboard: null,
 };
 
 export type Action =
   | { type: "loaded"; match: MatchInfo; balls: Ball[] }
   | { type: "match"; match: MatchInfo }
   | { type: "balls"; balls: Ball[] }
-  | { type: "viewers"; count: number };
+  | { type: "viewers"; count: number }
+  | { type: "chat"; messages: ChatMessage[] }
+  | { type: "leaderboard"; leaderboard: LeaderRow[] };
 
 /** Null while we don't know who bats first in this match (a new one has just started). */
 export function setupOf(match: MatchInfo | null, loop: number | undefined): Setup | null {
@@ -52,15 +60,28 @@ function addBalls(state: LiveState, balls: Ball[]): LiveState {
   return lastSeq === state.lastSeq ? state : { ...state, balls: current, lastSeq, lastResult };
 }
 
+/** Messages arrive live, from the history and as the answer to our own: keep each one once. */
+function addChat(known: ChatMessage[], messages: ChatMessage[]): ChatMessage[] {
+  const byId = new Map([...known, ...messages].map((message) => [message.id, message]));
+  return [...byId.values()].sort((a, b) => a.id - b.id).slice(-CHAT_KEPT);
+}
+
 export function reduce(state: LiveState, action: Action): LiveState {
   switch (action.type) {
     case "loaded":
-      return addBalls({ ...EMPTY, match: action.match, viewers: state.viewers }, action.balls);
+      return addBalls(
+        { ...state, match: action.match, balls: [], lastSeq: 0, lastResult: null },
+        action.balls,
+      );
     case "match":
       return { ...state, match: action.match };
     case "balls":
       return addBalls(state, action.balls);
     case "viewers":
       return { ...state, viewers: action.count };
+    case "chat":
+      return { ...state, chat: addChat(state.chat ?? [], action.messages) };
+    case "leaderboard":
+      return { ...state, leaderboard: action.leaderboard };
   }
 }

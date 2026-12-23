@@ -17,6 +17,7 @@
   --four: #1d5fa8;
   --six: #f4b01a;
   color-scheme: light dark;
+  --strip: 7rem; /* height of the score that stays on top on a phone */
 }
 
 @media (prefers-color-scheme: dark) {

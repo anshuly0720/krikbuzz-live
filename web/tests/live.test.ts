@@ -57,3 +57,26 @@ describe("setupOf", () => {
     expect(setupOf(null, 1)).toBeNull();
   });
 });
+
+describe("chat", () => {
+  const message = (id: number) => ({ id, userId: 1, name: "Asha", text: `message ${id}`, ts: id });
+  const ids = (state: LiveState) => state.chat?.map((m) => m.id);
+
+  it("shows each message once, in order, wherever it comes from", () => {
+    let state = reduce(EMPTY, { type: "chat", messages: [message(3)] }); // live, before...
+    state = reduce(state, { type: "chat", messages: [message(1), message(2), message(3)] }); // ...the history
+    state = reduce(state, { type: "chat", messages: [message(4)] }); // our own answer...
+    state = reduce(state, { type: "chat", messages: [message(4)] }); // ...and its live copy
+    expect(ids(state)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("keeps the latest 200 and survives a reload of the match", () => {
+    const many = Array.from({ length: 250 }, (_, i) => message(i + 1));
+    const state = reduce(EMPTY, { type: "chat", messages: many });
+    expect(ids(state)).toHaveLength(200);
+    expect(ids(state)!.at(-1)).toBe(250);
+    const again = reduce(state, { type: "loaded", match, balls: balls.slice(0, 2) });
+    expect(ids(again)).toHaveLength(200);
+    expect(seqs(again)).toEqual([1, 2]);
+  });
+});

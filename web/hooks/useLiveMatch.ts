@@ -3,16 +3,17 @@
 /** Loads a match and keeps it live. Everything the match screen shows comes from here. */
 import { useEffect, useReducer, useState } from "react";
 
-import { ApiError, getBalls, getMatch, liveUrl } from "@/lib/api";
+import { ApiError, getBalls, getChat, getLeaderboard, getMatch, liveUrl } from "@/lib/api";
 import { LiveConnection, type Socket, type Status } from "@/lib/connection";
 import { EMPTY, reduce, type LiveState } from "@/lib/live";
-import type { Ball } from "@/lib/types";
+import type { Ball, ChatMessage } from "@/lib/types";
 
 export type LiveMatch = LiveState & {
   status: Status;
   loaded: boolean;
   error: string | null;
   reload: () => void;
+  addMessage: (message: ChatMessage) => void; // our own, as soon as the server has it
 };
 
 export function useLiveMatch(matchId: string): LiveMatch {
@@ -48,6 +49,18 @@ export function useLiveMatch(matchId: string): LiveMatch {
       track(balls);
     }
 
+    /** What balls don't tell us. Needed at the start and after every time we were away. */
+    function loadTheRest() {
+      getChat(matchId).then(
+        (messages) => !stopped && dispatch({ type: "chat", messages }),
+        () => {},
+      );
+      getLeaderboard(matchId).then(
+        (leaderboard) => !stopped && dispatch({ type: "leaderboard", leaderboard }),
+        () => {},
+      );
+    }
+
     const connection = new LiveConnection({
       open: (since) => new WebSocket(liveUrl(matchId, since)) as unknown as Socket,
       lastSeq: () => lastSeq,
@@ -62,6 +75,7 @@ export function useLiveMatch(matchId: string): LiveMatch {
           (balls) => {
             if (stopped) return;
             addBalls(balls);
+            loadTheRest();
             setStatus((now) => (now === "reconnecting" ? "slow" : now));
           },
           () => !stopped && setStatus((now) => (now === "slow" ? "reconnecting" : now)),
@@ -69,7 +83,10 @@ export function useLiveMatch(matchId: string): LiveMatch {
       },
       onMessage: (message) => {
         if (message.type === "viewers") dispatch({ type: "viewers", count: message.count });
+        if (message.type === "chat") dispatch({ type: "chat", messages: [message.message] });
+        if (message.type === "leaderboard") dispatch(message);
         if (message.type === "hello") {
+          loadTheRest();
           dispatch({ type: "viewers", count: Math.max(1, message.viewers) });
           if (message.lastSeq < lastSeq) startOver(); // the server's data was reset: start over
         }
@@ -112,5 +129,6 @@ export function useLiveMatch(matchId: string): LiveMatch {
     setError(null); // shows the loading screen again
     startOver();
   }
-  return { ...state, status, loaded: state.match !== null, error, reload };
+  const addMessage = (message: ChatMessage) => dispatch({ type: "chat", messages: [message] });
+  return { ...state, status, loaded: state.match !== null, error, reload, addMessage };
 }

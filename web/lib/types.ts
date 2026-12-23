@@ -54,9 +54,35 @@ export type MatchSummary = MatchInfo & {
 
 export type User = { id: number; email: string; name: string; role: "fan" | "admin" };
 
+export type OverRef = { innings: number; over: number };
+
+export type Bucket = "0-5" | "6-10" | "11+";
+
+export type Prediction = OverRef & {
+  id: number;
+  loop: number;
+  bucket: Bucket;
+  status: "pending" | "scored" | "void"; // void: the over was never bowled
+  points: number | null;
+};
+
+export type LeaderRow = {
+  rank: number;
+  userId: number;
+  name: string;
+  points: number;
+  predictions: number;
+  exact: number;
+};
+
+export type ChatMessage = { id: number; userId: number; name: string; text: string; ts: number };
+
 export type ServerMessage =
   | Ball
   | { type: "hello"; matchId: string; instance: string; lastSeq: number; viewers: number }
   | { type: "viewers"; count: number }
+  | { type: "chat"; message: ChatMessage }
+  | { type: "leaderboard"; leaderboard: LeaderRow[] }
+  | (OverRef & { type: "over_complete"; loop: number; runs: number; bucket: Bucket })
   | { type: "loop_start"; loop: number }
   | { type: "match_end"; loop: number; result: string };

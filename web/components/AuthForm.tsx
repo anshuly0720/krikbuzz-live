@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useState, useSyncExternalStore, type FormEvent, type InputHTMLAttributes } from "react";
 
 import { ApiError, login, signup } from "@/lib/api";
 import { saveSession } from "@/lib/session";
@@ -69,6 +69,12 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
   const action = isSignup ? "Sign up" : "Log in";
   const router = useRouter();
+  // Keeps ?next=... when somebody switches between "Log in" and "Sign up"
+  const search = useSyncExternalStore(
+    () => () => {},
+    () => window.location.search,
+    () => "",
+  );
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -147,7 +153,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <p className="mt-6">
         {isSignup ? "Already have an account? " : "New here? "}
         <Link
-          href={isSignup ? "/login/" : "/signup/"}
+          href={`${isSignup ? "/login/" : "/signup/"}${search}`}
           className="inline-flex min-h-11 items-center font-semibold text-link underline"
         >
           {isSignup ? "Log in" : "Sign up"}

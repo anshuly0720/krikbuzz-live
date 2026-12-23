@@ -3,7 +3,17 @@
  * Why one place: it knows the base URL. In production that is "" (same address: Caddy passes
  * /api and /ws on). In local `npm run dev` it is http://localhost:8080.
  */
-import type { Ball, MatchInfo, MatchSummary, User } from "@/lib/types";
+import type {
+  Ball,
+  Bucket,
+  ChatMessage,
+  LeaderRow,
+  MatchInfo,
+  MatchSummary,
+  OverRef,
+  Prediction,
+  User,
+} from "@/lib/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
 
@@ -13,6 +23,7 @@ export class ApiError extends Error {
     readonly status: number, // 0 = we never got an answer
     readonly code: string,
     message: string,
+    readonly retryAfter = 0, // seconds, when we sent too much
   ) {
     super(message);
   }
@@ -32,7 +43,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = body?.detail;
-    if (detail?.message) throw new ApiError(response.status, detail.code, detail.message);
+    if (detail?.message) {
+      const wait = Number(response.headers.get("Retry-After")) || 0;
+      throw new ApiError(response.status, detail.code, detail.message, wait);
+    }
     if (response.status === 422)
       throw new ApiError(422, "invalid", "Something in the form isn't right. Check each field.");
     throw new ApiError(response.status, "server_error", "The server has a problem. Try again.");
@@ -40,13 +54,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+const bearer = (token?: string): Record<string, string> =>
+  token ? { Authorization: `Bearer ${token}` } : {};
+
 function post<T>(path: string, body: unknown, token?: string): Promise<T> {
   return request<T>(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: { "Content-Type": "application/json", ...bearer(token) },
     body: JSON.stringify(body),
   });
 }
@@ -59,6 +73,29 @@ export const getMatch = async (id: string) =>
 
 export const getBalls = async (id: string, since = 0) =>
   (await request<{ balls: Ball[] }>(`/api/matches/${id}/balls?since=${since}`)).balls;
+
+export type MyPredictions = { predictions: Prediction[]; standing: LeaderRow | null };
+
+export const getMyPredictions = (id: string, token: string) =>
+  request<MyPredictions>(`/api/matches/${id}/predictions`, { headers: bearer(token) });
+
+export const predict = async (id: string, token: string, over: OverRef, bucket: Bucket) =>
+  (
+    await post<{ prediction: Prediction }>(
+      `/api/matches/${id}/predictions`,
+      { ...over, bucket },
+      token,
+    )
+  ).prediction;
+
+export const getLeaderboard = async (id: string) =>
+  (await request<{ leaderboard: LeaderRow[] }>(`/api/matches/${id}/leaderboard`)).leaderboard;
+
+export const getChat = async (id: string) =>
+  (await request<{ messages: ChatMessage[] }>(`/api/matches/${id}/chat`)).messages;
+
+export const sendChat = async (id: string, token: string, text: string) =>
+  (await post<{ message: ChatMessage }>(`/api/matches/${id}/chat`, { text }, token)).message;
 
 export type Session = { token: string; user: User };
 

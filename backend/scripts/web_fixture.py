@@ -16,6 +16,7 @@ from typing import Any
 from app.cricket.engine import next_delivery
 from app.cricket.fold import fold
 from app.cricket.model import load_teams, make_setup
+from app.cricket.overs import next_open_over
 from app.models import Ball
 from app.realtime.messages import ball_message
 
@@ -31,6 +32,7 @@ def _match(seed: int) -> dict[str, Any]:
     setup = make_setup(first.name, OVERS)
     balls, messages, cards = [], [], {}
     card = fold(balls, setup)
+    open_overs = [next_open_over(card)]  # which over fans can predict, after each ball
     while not card.result:
         cards[len(balls)] = card.model_dump(by_alias=True)
         for _ in range(EVERY):
@@ -46,11 +48,18 @@ def _match(seed: int) -> dict[str, Any]:
                 created_at=datetime(2026, 12, 22, tzinfo=UTC),
             )
             messages.append(ball_message(ball))
+            open_overs.append(next_open_over(card))
             if card.result:
                 break
     cards[len(balls)] = card.model_dump(by_alias=True)
     teams = {"battingFirst": first.name, "battingSecond": setup.batting_second.name}
-    return {"seed": seed, "setup": teams | {"overs": OVERS}, "balls": messages, "cards": cards}
+    return {
+        "seed": seed,
+        "setup": teams | {"overs": OVERS},
+        "balls": messages,
+        "cards": cards,
+        "openOvers": open_overs,
+    }
 
 
 def build() -> str:
