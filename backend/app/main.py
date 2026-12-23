@@ -17,9 +17,10 @@ from redis.asyncio import Redis
 
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
+from app.moderation.moderator import Moderator, word_list
 from app.realtime.hub import Frame, Hub
 from app.realtime.messages import ball_message, encode
-from app.routers import auth, health, live, matches
+from app.routers import auth, chat, health, live, matches, predictions
 from app.services.matches import balls_after
 
 
@@ -30,6 +31,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine = engine
     app.state.sessionmaker = make_sessionmaker(engine)
     app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+
+    app.state.moderator = Moderator([word_list])
 
     async def load_balls(match_id: str, after: int) -> list[Frame]:
         async with app.state.sessionmaker() as session:
@@ -81,6 +84,8 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(matches.router)
+    app.include_router(predictions.router)
+    app.include_router(chat.router)
     app.include_router(live.router)
     return app
 

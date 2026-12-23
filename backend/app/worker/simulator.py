@@ -15,15 +15,17 @@ from datetime import UTC, datetime
 from typing import Any
 
 from redis.asyncio import Redis
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.cricket.engine import next_delivery
 from app.cricket.fold import Scorecard, fold
 from app.cricket.model import Delivery, MatchSetup, load_teams, make_setup
-from app.models import Ball, Match, Over
+from app.cricket.overs import finished_overs
+from app.models import Ball, Match, Over, Prediction
 from app.realtime.messages import COMMAND_CHANNEL, ball_message, publish
+from app.services.predictions import refresh_leaderboard, settle_overs, void_old_overs
 
 log = logging.getLogger("simulator")
 
@@ -62,6 +64,7 @@ class Simulator:
         self.rng = random.Random(settings.sim_seed)
         self.commands: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self.state: State | None = None  # None = read it from the database first
+        self.settle_due = True  # overs may be waiting for their points
         self.next_ball_at = time.monotonic()
         self.delete_old_loops_at = time.monotonic() + KEEP_OLD_LOOP_SECONDS
 
@@ -99,7 +102,7 @@ class Simulator:
                 # We can't know how much was saved, so read the truth back from the database.
                 # If it keeps failing, exit: Docker starts a fresh worker.
                 log.exception("could not bowl a ball")
-                self.state = None
+                self.state, self.settle_due = None, True
                 failing_since = failing_since or now
                 if now - failing_since > GIVE_UP_SECONDS:
                     raise
@@ -124,9 +127,15 @@ class Simulator:
     # ---- one ball --------------------------------------------------------------
 
     async def bowl(self, force: str | None = None, new_match: bool = False) -> None:
+        if self.state is None:
+            async with self.sessionmaker() as session:
+                self.state = await self._load(session)
+        if self.settle_due:
+            await self._settle()  # left over from a restart or an error
+
         messages: list[dict[str, Any]] = []
         async with self.sessionmaker() as session, session.begin():
-            state = self.state or await self._load(session)
+            state = self.state
             if state is None or state.card.result or new_match:
                 state = await self._start_loop(session, state)
                 messages.append({"type": "loop_start", "loop": state.loop})
@@ -154,6 +163,34 @@ class Simulator:
             messages.append({"type": "match_end", "loop": state.loop, "result": card.result})
         for message in messages:
             await publish(self.redis, MATCH_ID, message)
+        if delivery.over in finished_overs(card.innings[delivery.innings - 1]):
+            await self._settle()
+
+    async def _settle(self) -> None:
+        """Give out the points for finished overs, and tell the fans.
+
+        This has its own transaction: a problem here must never stop the match. If it fails,
+        it is tried again before the next ball.
+        """
+        if (state := self.state) is None:
+            return
+        self.settle_due = True
+        try:
+            async with self.sessionmaker() as session, session.begin():
+                overs, predictions = await settle_overs(session, MATCH_ID, state.loop, state.card)
+            for over in overs:
+                await publish(
+                    self.redis, MATCH_ID, {"type": "over_complete", "loop": state.loop} | over
+                )
+            if predictions:
+                async with self.sessionmaker() as session:
+                    top = await refresh_leaderboard(session, self.redis, MATCH_ID)
+                await publish(
+                    self.redis, MATCH_ID, {"type": "leaderboard", "leaderboard": top[:10]}
+                )
+            self.settle_due = False
+        except Exception:
+            log.exception("could not settle the predictions, trying again")
 
     async def _load(self, session: AsyncSession) -> State | None:
         """Continue the match in the database. None = a new match has to start."""
@@ -191,6 +228,7 @@ class Simulator:
         match.overs_per_innings = self.overs
         match.batting_first = self.rng.choice([team_a.name, team_b.name])
         await session.flush()
+        await void_old_overs(session, MATCH_ID, match.loop)
         session.add_all(
             Over(match_id=MATCH_ID, loop=match.loop, innings=innings, over=over)
             for innings in (1, 2)
@@ -229,4 +267,14 @@ class Simulator:
         """Keep only the current match, so replaying from seq 0 stays small and fast."""
         if time.monotonic() >= self.delete_old_loops_at:
             await session.execute(delete(Ball).where(Ball.match_id == MATCH_ID, Ball.loop < loop))
+            # Overs that somebody predicted stay: the leaderboard counts all matches
+            predicted = exists().where(
+                Prediction.match_id == Over.match_id,
+                Prediction.loop == Over.loop,
+                Prediction.innings == Over.innings,
+                Prediction.over == Over.over,
+            )
+            await session.execute(
+                delete(Over).where(Over.match_id == MATCH_ID, Over.loop < loop, ~predicted)
+            )
             self.delete_old_loops_at = float("inf")  # until the next loop starts
