@@ -8,9 +8,10 @@ from fastapi import HTTPException
 
 
 def api_error(
-    status: int, code: str, message: str, headers: dict[str, str] | None = None
+    status: int, code: str, message: str, headers: dict[str, str] | None = None, **extra: str
 ) -> HTTPException:
-    return HTTPException(status, detail={"code": code, "message": message}, headers=headers)
+    detail = {"code": code, "message": message} | extra
+    return HTTPException(status, detail=detail, headers=headers)
 
 
 def too_many_requests(retry_after: int) -> HTTPException:

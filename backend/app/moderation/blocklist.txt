@@ -1,0 +1,130 @@
+# Words and phrases that are never shown in the chat. One per line, lower case.
+#   word*     also blocks words that start like this
+#   a ~ b     up to three other words may stand between a and b
+# Spelling tricks (f.u.c.k, sh1t, fuuuck, f**k) are handled in local.py, so list only
+# the normal spelling. This file is a moderation tool: it has to name what it blocks.
+
+[abuse]
+fuck*
+motherfuck*
+fck
+fcking
+stfu
+gtfo
+shit
+shitty
+bullshit
+bitch*
+bastard*
+asshole*
+arsehole*
+dumbass*
+dickhead*
+cunt*
+whore*
+slut*
+wanker*
+twat*
+prick
+pussy
+son of a bitch
+you ~ idiot*
+you ~ moron*
+u r ~ idiot
+you stupid
+you are stupid
+you are so stupid
+you re stupid
+you loser*
+you are a loser
+you re a loser
+you are pathetic
+you are trash
+you re trash
+piece of trash
+chutiya*
+chutiye
+chutiyo
+chootiya*
+choot
+madarchod*
+maderchod*
+madarchot*
+behenchod*
+behnchod*
+bhenchod*
+bhosdi*
+bhosadi*
+bsdk
+gandu*
+gaandu*
+gaand
+harami*
+haramzad*
+haramkhor*
+randi
+randwa
+lavde
+laude
+lodu
+jhatu
+jhaatu
+tatti
+suar ki aulad
+kutte ki aulad
+kutte kamine
+kamine kutte
+teri maa ki
+teri maa ka
+teri behen ki
+चूतिया
+चूतिये
+मादरचोद
+बहनचोद
+भोसड़ीके
+गांडू
+हरामी
+हरामजादा
+रंडी
+
+[hate]
+nigger*
+nigga*
+faggot*
+tranny
+paki
+pakis
+chink
+chinks
+retard
+retards
+retarded
+katua
+katue
+katwe
+bhangi
+chamar
+go back to your country
+
+[threat]
+kill you
+kill u
+kill yourself
+kill urself
+kys
+i will find you
+hope you die
+go and die
+go die
+you should die
+you ~ deserve to die
+rape*
+rapist*
+maar dunga
+maar denge
+maar daalunga
+jaan se maar*
+kaat dunga
+kaat denge
+तुझे मार दूंगा
+जान से मार
