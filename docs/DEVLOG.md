@@ -106,3 +106,33 @@ Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
 - **The first slow load test was probably the laptop, not the server.** Windows had run out of memory, and in a later run we could see the test script itself freeze. Timing a plain request next to the balls made that visible.
 - **With 500 fans the small server is the limit too.** While many of them connect at once, balls arrive up to 1.5 seconds late, although none is lost.
 - **Some networks block WebSockets.** One browser we tested with never got a connection through, so the page now falls back to normal requests.
+
+## Day 3 — Wed 23 Dec: predictions, leaderboard, chat
+
+| File | Why it exists |
+|---|---|
+| `backend/app/cricket/overs.py` | Now also knows the ranges, the points, and which overs are finished. |
+| `backend/app/services/predictions.py` | Scores finished overs, voids the ones that are never bowled, and calculates the leaderboard. |
+| `backend/app/routers/predictions.py` | `POST` and `GET /predictions`, `GET /leaderboard`. |
+| `backend/app/worker/simulator.py` | Scores an over right after its last ball, in a transaction of its own. |
+| `backend/app/moderation/` | The word filter: `blocklist.txt` (words), `local.py` (finds them in disguise), `moderator.py` (runs one check after another, so the AI check can join). |
+| `backend/app/routers/chat.py` | `POST` and `GET /chat`: length, rate limit, moderation, save, publish. |
+| `backend/tests/unit/test_overs.py`, `test_moderation.py` | The edges of the ranges, the points, and what the filter must block and must let through. |
+| `backend/tests/contract/test_predictions.py`, `test_chat.py` | Both features against a running server: two requests at once, a real over from guess to points, and a message that reaches a fan on the other instance. |
+| `web/lib/predictions.ts` | Which over is open and how many balls are left, the TypeScript twin of `overs.py`. |
+| `web/hooks/usePredictions.ts` | Your own guesses and place, loaded again after every over. |
+| `web/hooks/useHashTab.ts` | Keeps the open tab in the address (`#chat`), so a reload or a login comes back to it. |
+| `web/components/PredictPanel.tsx`, `LeaderboardPanel.tsx`, `ChatPanel.tsx`, `LoginPrompt.tsx` | The three new tabs, and what they show without a login. |
+
+### How a guess becomes points
+1. `predict()` in `routers/predictions.py` reads the over's row with `FOR SHARE`, checks that it is `open`, and saves the guess.
+2. When the over starts, `_lock_over()` in `worker/simulator.py` sets the row to `locked`, in the transaction that saves the first ball. It has to wait for guesses that are being saved, and later ones see `locked`.
+3. After the last ball, `_settle()` calls `settle_overs()`: the over becomes `scored`, and one `UPDATE` gives everyone 10, 3 or 0 points.
+4. `refresh_leaderboard()` calculates the ranking in Postgres and copies it to Redis.
+5. The worker publishes `over_complete` and `leaderboard`. The browser updates the list, and asks for your own points after a short random wait, so not everyone asks at once.
+
+### What we learned
+- **A lock has to be tested against the clock.** 12,554 guesses fired around the start of overs: none was accepted after the first ball.
+- **Kill the worker on purpose.** After six kills and three restarted matches, every guess had its points or was void, and no points were wrong.
+- **A word filter needs tests in both directions.** Ours missed `f**k` at first, and blocked "you are right, stupid shot".
+- **A correct refusal can look like a bug.** A tap just after the first ball was refused, but the page had already moved on to the next over and lost the message. Now "Too late" stays visible while that over is bowled.

@@ -1,6 +1,6 @@
 # Architecture
 
-_Grows as features land. Still to come: prediction scoring, the Ask pipeline, and what breaks first at 100,000 fans._
+_Grows as features land. Still to come: the Ask pipeline, and what breaks first at 100,000 fans._
 
 ## System
 
@@ -92,7 +92,50 @@ sequenceDiagram
 | `hello` | once, after the replay | `lastSeq`, `instance`, `viewers` |
 | `snapshot` | once, for a fan who connects without `since` | the full scorecard |
 | `viewers` | every 5 seconds | how many fans are watching |
+| `over_complete` | an over ends | `loop`, `innings`, `over`, `runs`, `bucket` |
+| `leaderboard` | after an over that somebody predicted | the best 10 |
+| `chat` | a fan writes | the message |
 | `loop_start`, `match_end` | a new match begins, a match ends | `loop`, and the `result` |
+
+## Predictions: closing an over, then scoring it
+
+A fan may predict an over until its first ball. The risk is a prediction that arrives in the same moment as that ball: the fan could already know the result. Checking the time or the score first and saving afterwards leaves a gap, so we use a row lock in Postgres.
+
+```mermaid
+sequenceDiagram
+    participant F as Fan
+    participant A as api-1 or api-2
+    participant P as PostgreSQL
+    participant W as Worker
+    participant R as Redis
+    F->>A: over 8, "6-10"
+    A->>P: read the row of over 8, FOR SHARE
+    P->>A: open
+    W->>P: first ball of over 8: set the row to locked
+    Note over P,W: has to wait for the fan's transaction
+    A->>P: save the prediction, commit
+    P->>W: now locked, the ball is saved in the same transaction
+    Note over F,W: whoever asks from now on gets 409 over_locked
+    W->>W: the sixth legal ball ends the over
+    W->>P: in one transaction: over scored, 10, 3 or 0 points for everyone
+    W->>R: publish over_complete and leaderboard
+    R->>A: deliver to both instances
+    A->>F: new points and places
+```
+
+- **Many fans at once don't block each other.** `FOR SHARE` locks can be held together. Only the worker's update excludes them.
+- **One prediction per fan per over** is a unique constraint. If the same fan asks both instances at the same moment, the database refuses the second one.
+- **Scoring can be repeated safely.** It has its own transaction and only touches overs that are not scored yet. If the worker crashes or the database is away, it scores the over before the next ball.
+- **Scoring never stops the match.** The ball is saved first. If scoring fails, balls keep coming.
+- **The leaderboard is calculated in Postgres** after each over and copied to Redis. Reading it costs one Redis request, however many fans look.
+
+## Chat: from the text field to every fan
+1. **Login**, then **length** (1 to 280 characters).
+2. **Rate limit** in Redis: 5 messages in 10 seconds, counted for both instances together. It comes before moderation, so a slow check can't stretch the 10 seconds.
+3. **Moderation.** The word filter has English, Hindi and Hinglish abuse and threats. It also finds spellings such as `f u c k`, `f**k` and `sh1t`. An AI check for what a word list can't see comes next.
+4. **Save, then publish**, like the balls. Whoever misses a message finds it in the history after reconnecting.
+
+Blocked messages go to `moderation_log` with the reason, and nobody else sees them.
 
 ## Data model
 
@@ -161,4 +204,5 @@ erDiagram
 | Keep only the current match | `since=0` stays fast, even for 50 clients at once | No history of old matches |
 | The browser works out the scorecard from the balls | No extra request after each ball, and it works offline | The scoring rules exist in Python and in TypeScript. Tests compare the two on the same matches |
 | Login token in `localStorage` | The API contract asks for a Bearer token | A script injected into our page could read it. We show all text through React, which escapes it, and the site loads no scripts from elsewhere. The one exception is the API docs page, whose viewer comes from a CDN |
+| The word filter works on words, not on meaning | Instant, free, and works when the AI is down | It misses polite-sounding insults. The AI check will cover those |
 | One small server | Cheap and simple | At 500 fans it gets short of CPU while many of them connect at once (see the load test in the README) |
