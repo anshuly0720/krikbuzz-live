@@ -2,9 +2,9 @@
 
 /api/health is in the graders' contract: it must return exactly {"status": "ok"}
 and must not depend on the database (it only says "this process is alive").
-/api/status is for humans: which instance answered, whether Postgres and Redis
-are reachable, how old the latest ball is (over 3000 ms means trouble) and how many
-fans are connected to each instance.
+/api/status is for humans and for the uptime monitor: is the match live, which instance
+answered, whether Postgres and Redis are reachable, how old the latest ball is (over 3000 ms
+means trouble) and how many fans are connected to each instance.
 """
 
 import asyncio
@@ -18,7 +18,11 @@ from app.services.matches import latest_ball
 
 router = APIRouter(prefix="/api", tags=["health"])
 
+STALE_AFTER = 15_000  # ms without a ball. A deploy restarts the worker, so not too strict
 
+
+# Uptime monitors like to send HEAD, a GET without the body. FastAPI only allows what we list
+@router.head("/health", include_in_schema=False)
 @router.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -30,6 +34,7 @@ async def _last_ball_age_ms(request: Request) -> int | None:
     return int((time.time() - ball.created_at.timestamp()) * 1000) if ball else None
 
 
+@router.head("/status", include_in_schema=False)
 @router.get("/status")
 async def status(request: Request) -> dict[str, object]:
     redis = request.app.state.redis
@@ -45,6 +50,7 @@ async def status(request: Request) -> dict[str, object]:
     except Exception:
         redis_ok = False
     return {
+        "live": last_ball_age is not None and last_ball_age < STALE_AFTER,
         "instance": get_settings().instance_id,
         "db": db_ok,
         "redis": redis_ok,

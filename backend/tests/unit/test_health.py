@@ -11,3 +11,8 @@ def test_health_returns_exact_contract_body() -> None:
     assert res.status_code == 200
     assert res.json() == {"status": "ok"}
     assert "x-instance-id" in res.headers
+
+
+def test_uptime_monitors_may_ask_without_the_body() -> None:
+    with TestClient(create_app()) as client:
+        assert client.head("/api/health").status_code == 200

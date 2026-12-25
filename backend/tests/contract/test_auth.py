@@ -18,6 +18,8 @@ def test_health(api: httpx.Client) -> None:
     response = api.get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+    # Uptime monitors ask with HEAD: the same answer without the body
+    assert api.head("/api/health").status_code == 200
 
 
 def test_signup_then_login(api: httpx.Client) -> None:

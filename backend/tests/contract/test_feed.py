@@ -33,6 +33,13 @@ def test_the_demo_match_is_listed(api: httpx.Client) -> None:
     assert demo["lastSeq"] > 0
 
 
+def test_the_status_says_that_the_match_is_live(api: httpx.Client) -> None:
+    wait_for_balls(api, 0, 1)
+    status = api.get("/api/status").json()
+    assert (status["live"], status["db"], status["redis"]) == (True, True, True)
+    assert api.head("/api/status").status_code == 200
+
+
 def test_balls_are_in_order_without_gaps(api: httpx.Client) -> None:
     balls = wait_for_balls(api, 0, 3)
     seqs = [b["seq"] for b in balls]
