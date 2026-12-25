@@ -1,0 +1,33 @@
+{
+  "when": "2026-12-25 17:54",
+  "url": "https://krikbuzz-live.duckdns.org",
+  "fans": 50,
+  "balls": 47,
+  "messages": 2320,
+  "delay ms": {
+    "median": 35,
+    "p95": 102,
+    "p99": 116,
+    "max": 116
+  },
+  "spread ms": {
+    "median": 7,
+    "max": 81
+  },
+  "plain request ms": {
+    "median": 36,
+    "max": 1583
+  },
+  "late balls": [],
+  "missing": 0,
+  "doubled": 0,
+  "fans with wrong order": 0,
+  "reconnected": 10,
+  "balls replayed to them": 40,
+  "connections per instance": {
+    "api-1": 30,
+    "api-2": 30
+  },
+  "errors": {},
+  "passed": true
+}

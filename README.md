@@ -89,15 +89,16 @@ npm test                       # scorecard, reconnecting, predictions, offline c
 
 The website works out the scorecard from the balls by itself. Its tests compare that with scorecards made by the Python rules (`backend/scripts/web_fixture.py`), so the two can't drift apart.
 
-To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASSWORD`. CI runs both sets on every push. Results on 25 Dec 2026: 512 unit tests, 81 contract tests and 43 website tests passed.
+To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASSWORD`. CI runs both sets on every push. Results on 25 Dec 2026: 527 unit tests, 82 contract tests and 43 website tests passed.
 
 ## Load test
-50 fans watch the live site for two minutes. Halfway, 10 of them drop out for 6 seconds and come back asking for what they missed. Measured on 22 Dec 2026, from the ball's timestamp on the server until the fan has it:
+50 fans watch the live site for two minutes. Halfway, 10 of them drop out for 6 seconds and come back asking for what they missed. Measured from the ball's timestamp on the server until the fan has it:
 
-| Where the fans were | Typical delay | 95% of balls within | Slowest | Missing, doubled or out of order |
-|---|---|---|---|---|
-| A laptop at home in India | 37 ms | 48 ms | 338 ms | 0 |
-| On the server itself | 16 ms | 21 ms | 29 ms | 0 |
+| Where the fans were | Day | Typical delay | 95% of balls within | Slowest | Missing, doubled or out of order |
+|---|---|---|---|---|---|
+| A laptop at home in India | 25 Dec 2026 | 35 ms | 102 ms | 116 ms | 0 |
+| The same laptop | 22 Dec 2026 | 37 ms | 48 ms | 338 ms | 0 |
+| On the server itself | 22 Dec 2026 | 16 ms | 21 ms | 29 ms | 0 |
 
 **500 fans**, arriving within 10 seconds (run on the server itself): again nobody missed a ball, but 95% of the balls took up to 1.2 seconds. The small server (2 shared CPU cores, which the test was using too) gets busy while many fans connect at once.
 
@@ -125,17 +126,23 @@ Such tools find only a part of the problems. So we also used every page with not
 ## How good is the AI?
 `scripts/eval_ai.py` asks 34 questions and works out the right answers from the scorecard. It also sends 12 chat messages, half of them abusive.
 
-| Run on 24 Dec 2026, with the real AI | Questions | Messages |
+| Run with the real AI | Questions | Messages |
 |---|---|---|
-| First | 31 of 34 | 12 of 12 |
-| After fixing what it showed | 33 of 34 | 12 of 12 |
+| 24 Dec 2026, first | 31 of 34 | 12 of 12 |
+| 24 Dec 2026, after fixing what it showed | 33 of 34 | 12 of 12 |
+| 25 Dec 2026, with a second try for Ask | 34 of 34 | 9 of 12 |
 
-In the first run, two right answers were refused because our check was too strict, and one question about yesterday got today's number. In the second, a right answer was refused because the AI hadn't shown its calculation. Since then it is told what was missing and gets a second try. **In neither run did an invented number get through.**
+What each run showed us:
+- **First:** two right answers were refused because our check was too strict, and one question about yesterday got today's number.
+- **Second:** a right answer was refused because the AI hadn't shown its calculation. Since then it is told what was missing and gets a second try.
+- **Third:** three rude messages got into the chat, because one slow AI answer had switched the chat check off for half a minute. Now the next model is asked as well when one is slow. A unit test replays that run.
+
+**In none of them did an invented number get through.**
 
 How the AI is kept from inventing numbers is in [ARCHITECTURE.md](ARCHITECTURE.md#ask-the-match-an-answer-or-a-refusal-never-a-guess).
 
 ## Known limitations
-- **AI commentary is limited by the free plans.** Many balls get a prepared line instead (`commentarySource` in the API says which).
+- **The AI is limited by the free plans.** Many balls get a prepared line instead of a live one (`commentarySource` in the API says which). And after about 240 chat messages in a day, only the word filter checks the chat.
 - **Ask sometimes refuses a question it could answer.** We prefer that to a wrong number.
 - **One small server.** If it goes down, the site is down until it is back. Docker restarts everything after a crash or a reboot.
 - **Voice Ask sends the recording to the browser's own speech service** (Google for Chrome, Apple for Safari). Our server only gets the text.
@@ -172,6 +179,7 @@ Where the brief left something open, this is what we chose:
 - **The AI only works while somebody is watching.** The match never stops, and the free plans have daily limits.
 - **`GET /api/matches/{id}/summaries`** returns the last three finished innings, newest first. The WebSocket sends new ones as `innings_summary`.
 - **`GET /api/push/key`, `POST` and `DELETE /api/push/subscribe`** turn wicket alerts on and off, without a login. We only accept the addresses of the real push services (Google, Mozilla, Apple, Microsoft), because our server sends requests to them.
+- **`GET /api/status`** is for uptime monitors. It contains `"live":true` as long as balls are arriving, while `/api/health` only says that the API is up. Both answer `HEAD` requests too.
 - **`GET /api/admin/overview`** is for admins only: AI requests of the last 24 hours and the number of browsers with alerts.
 - **After a run-out, the new batter takes the end of the player who is out.** This is a small simplification of the real rule.
 
@@ -198,11 +206,12 @@ I built Krikbuzz Live with Claude, an AI assistant, as my coding companion. It w
 | 22 Dec | Docker setup, CI, login, scoring rules, simulator, live feed, first deploy | 33 contract tests on the live site, load tests with 50 and 500 fans, and my phone on mobile data |
 | 23 Dec | Predictions, leaderboard, chat | 56 contract tests on the live site, and on my phone a real guess with its points |
 | 24 Dec | AI commentary, Ask the match, summaries, chat check | Timed the free AI models the day before, ran the evaluation with the real AI twice, 71 contract tests on the live site |
-| 25 Dec | Voice Ask, offline scorecard, wicket alerts, admin page | Each one by hand on my laptop, the alerts on my iPhone too, and 81 contract tests |
+| 25 Dec | Voice Ask, offline scorecard, wicket alerts, admin page | Each one by hand on my laptop, the alerts on my iPhone too, the evaluation again, and 81 contract tests and the load test on the live site |
 
 **What went wrong, and how it came out**
 - **The first plan had live AI commentary for every ball.** When I timed the free models, one was overloaded and another allowed only 100 requests a day. Now each job uses the model that fits, and prepared lines fill the gaps.
 - **Our check of AI answers was too strict.** My first evaluation with the real AI showed it: two right answers were refused. The unit tests use a pretend AI and hadn't noticed.
+- **One slow AI answer switched the chat check off.** In my third evaluation three rude messages got through. A slow model was paused like a broken one, and soon all three models were paused. Now the next model is asked as well when one is slow.
 - **I pressed "Wicket" nine times and got no alert.** Alerts are limited to one a minute, but the page didn't say so. Now it does.
 - **A key was pasted twice on the server, and nothing complained.** The site quietly used prepared lines, until we checked it after the deploy. Now the script tests every key before it saves it.
 - **The first offline version got stuck on "Loading".** It had lost two files. Claude's test in a real browser caught that before the step reached me.

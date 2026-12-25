@@ -24,7 +24,7 @@
 | `web/` (create-next-app) | Next.js + TypeScript + Tailwind app; ESLint for linting. |
 | `web/next.config.ts` | Static export (`out/`) so Caddy can serve the site from the same origin as the API; trailing slashes for clean folder URLs. |
 | `web/lib/api.ts` | The single place that knows the API base URL (empty in production = same origin). |
-| `web/components/StatusBadge.tsx` | Calls `/api/health` and shows whether the API is up and which instance answered. |
+| `web/components/StatusBadge.tsx` | Calls `/api/health` and shows whether the API is up and which instance answered. (Day 2 replaced it with the real match screen.) |
 | `web/app/page.tsx` | Landing page with the status badge and a link to the demo match. |
 | `web/app/match/[id]/page.tsx` | Match centre placeholder; pre-renders only `demo` for the static export. |
 | `docker-compose.yml` | The whole system on one machine: Postgres, Redis, two API instances (`api-1`, `api-2`), the worker and Caddy on `localhost:8080`. |
@@ -195,9 +195,13 @@ Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
 - **The page no longer jumps while loading.** The innings summary used to arrive after the balls and push them down.
 - **The keyboard keeps its place** after a guess. The focused button was switched off, so the next Tab started at the top of the page.
 - **`set-key.sh`** notices a key that was pasted twice, and tests a key before saving it.
+- **The chat check no longer switches itself off.** When an AI model is slow, the next one is asked as well, and the first answer counts. In a simulation with 15% slow answers, more than half of the rude messages used to get through. Now it is none.
+- **Commentary for byes** now fits their number. The live site said "they sneak a bye" for a ball that had run to the boundary.
+- **Uptime monitors work.** Many send `HEAD` requests. We answered those with "405 not allowed", which a monitor takes for a site that is down. And `/api/status` now says if the match is live.
 
 ### What we learned
 - **Test offline in a real browser.** The first version tidied up after one page while the next was still being kept, and deleted its files. No unit test would have shown it.
 - **A limit that nobody mentions looks like a bug.** Nine wickets in a minute gave no alert, because of the limit of one a minute. Now the switch and the admin page say so.
+- **Slow is not the same as broken.** We paused a slow model like a failing one. In the evaluation one slow answer led to the next, until all three models were paused and three rude messages got through.
 - **Arriving is the expensive part.** A fan who connects costs as much processor time as 50 balls for a fan who is already there.
 - **Automatic scores are the start, not the end.** The page had 100 points for accessibility while the keyboard still lost its place.

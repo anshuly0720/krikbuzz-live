@@ -134,7 +134,7 @@ sequenceDiagram
 ## Chat: from the text field to every fan
 1. **Login**, then **length** (1 to 280 characters).
 2. **Rate limit** in Redis: 5 messages in 10 seconds, counted for both instances together. It comes before moderation, so a slow check can't stretch the 10 seconds.
-3. **Moderation.** The word filter has English, Hindi and Hinglish abuse and threats. It also finds spellings such as `f u c k`, `f**k` and `sh1t`. Then an AI looks for what a word list can't see, such as a polite insult. It has 1.5 seconds. If it doesn't answer in time, the message is allowed: the word filter has already checked it, and a chat that stops whenever an outside service is slow would be worse.
+3. **Moderation.** The word filter has English, Hindi and Hinglish abuse and threats. It also finds spellings such as `f u c k`, `f**k` and `sh1t`. Then an AI looks for what a word list can't see, such as a polite insult. That normally takes a quarter of a second. If no answer comes within 2.5 seconds, the message is allowed: the word filter has already checked it, and a chat that stops whenever an outside service is slow would be worse.
 4. **Save, then publish**, like the balls. Whoever misses a message finds it in the history after reconnecting.
 
 Blocked messages go to `moderation_log` with the reason, and nobody else sees them.
@@ -153,6 +153,7 @@ We chose the order with a test (`scripts/llm_check.py`): Groq answered in under 
 
 - **Free plans only.** Groq allows 100 requests a day per model, Flash Lite 500, Gemma 14,400. Every job has its own share of each model, counted in Redis, so busy commentary can't use up the requests for Ask.
 - **A failing model gets a break:** 30 seconds, then a minute, up to 10 minutes. The next one in the list takes over at once.
+- **A slow model gets company.** In Ask and in the chat check a fan is waiting. So the next model is asked too, after 2.5 or 0.6 seconds, and the first answer wins. At first a slow model got a break like a failing one. Then one slow answer could start a chain: the next model had too little time left, so it got a break too, and soon nobody was checking the chat.
 - **The match never waits.** The worker saves and publishes a ball first, and then hands it to the AI writers. In a test in which no AI ever answered, the balls still came every 2.5 seconds.
 
 ## Ask the match: an answer or a refusal, never a guess

@@ -1,6 +1,6 @@
 # Walkthrough notes
 
-Answers to the three walkthrough questions, filled in as the features are built.
+Short answers to the three walkthrough questions, with the places in the code and how we tested it.
 
 ## 1. How does a reconnecting fan get missed balls?
 **Short answer:** every ball has a number. The fan's browser remembers the last number it has, and after a reconnect it asks for everything after it. The server first sends the missed balls from the database, in order, and then switches to live balls.
