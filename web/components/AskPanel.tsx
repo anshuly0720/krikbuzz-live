@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
+import { useVoice } from "@/hooks/useVoice";
 import { ApiError, ask, type Session } from "@/lib/api";
 import type { Answer } from "@/lib/types";
 
@@ -23,6 +24,15 @@ const HOW: Record<Answer["source"], string> = {
 
 type Entry = Answer & { id: number; question: string; overs: string };
 
+function Microphone() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+    </svg>
+  );
+}
+
 type Props = {
   matchId: string;
   session: Session | null;
@@ -35,6 +45,8 @@ export default function AskPanel({ matchId, session, overs }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(0); // seconds until we may ask again
+  // A question that was spoken gets its answer read aloud
+  const voice = useVoice(setText, (question) => void send(question.slice(0, MAX), true));
 
   useEffect(() => {
     if (wait === 0) return;
@@ -42,15 +54,17 @@ export default function AskPanel({ matchId, session, overs }: Props) {
     return () => clearTimeout(timer);
   }, [wait]);
 
-  async function send(question: string) {
+  async function send(question: string, aloud = false) {
     if (!question.trim() || asking !== null || wait > 0) return;
     setAsking(question.trim());
     setError(null);
+    voice.clearProblem();
     try {
       const answer = await ask(matchId, question, session?.token);
       const entry = { ...answer, id: Date.now(), question: question.trim(), overs };
       setEntries((known) => [entry, ...known].slice(0, KEPT));
       setText("");
+      if (aloud) voice.read(answer.answer);
     } catch (reason) {
       if (!(reason instanceof ApiError)) throw reason;
       if (reason.status === 429) setWait(reason.retryAfter || 10);
@@ -75,6 +89,21 @@ export default function AskPanel({ matchId, session, overs }: Props) {
             Ask anything about this match
           </label>
           <div className="mt-1 flex gap-2">
+            {voice.supported && (
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={voice.listening ? "Stop listening" : "Ask by voice"}
+                onClick={voice.listening ? voice.stop : voice.listen}
+                className={`grid size-12 shrink-0 place-items-center rounded border disabled:opacity-60 ${
+                  voice.listening
+                    ? "listening border-out bg-out text-white"
+                    : "border-muted text-link hover:border-link"
+                }`}
+              >
+                <Microphone />
+              </button>
+            )}
             <input
               id="question"
               value={text}
@@ -83,6 +112,7 @@ export default function AskPanel({ matchId, session, overs }: Props) {
               autoComplete="off"
               enterKeyHint="send"
               aria-describedby="ask-note"
+              placeholder={voice.listening ? "Listening…" : undefined}
               className="h-12 min-w-0 flex-1 rounded border border-muted bg-panel px-3 text-base"
             />
             <button
@@ -99,10 +129,22 @@ export default function AskPanel({ matchId, session, overs }: Props) {
             ? `That was a lot of questions. You can ask again in ${wait} s.`
             : "You get an answer from this match's data, or none at all."}
         </p>
-        {error && (
+        <p role="status" className="sr-only">
+          {voice.listening && "Listening"}
+        </p>
+        {(error ?? voice.problem) && (
           <p role="alert" className="mt-1 rounded bg-out-soft p-3 font-semibold">
-            {error}
+            {error ?? voice.problem}
           </p>
+        )}
+        {voice.reading && (
+          <button
+            type="button"
+            onClick={voice.stop}
+            className="mt-1 min-h-11 rounded border border-muted px-3 font-semibold"
+          >
+            Stop reading aloud
+          </button>
         )}
         <ul className="mt-2 flex flex-wrap gap-2" aria-label="Questions to try">
           {IDEAS.map((idea) => (

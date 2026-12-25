@@ -36,6 +36,7 @@ export const EMPTY: LiveState = {
 
 export type Action =
   | { type: "loaded"; match: MatchInfo; balls: Ball[] }
+  | { type: "saved"; state: LiveState } // no connection: what this browser saw last
   | { type: "match"; match: MatchInfo }
   | { type: "balls"; balls: Ball[] }
   | { type: "viewers"; count: number }
@@ -108,6 +109,8 @@ export function reduce(state: LiveState, action: Action): LiveState {
         { ...state, match: action.match, balls: [], lastSeq: 0, lastResult: null },
         action.balls,
       );
+    case "saved":
+      return { ...action.state, viewers: null };
     case "match":
       return { ...state, match: action.match };
     case "balls":

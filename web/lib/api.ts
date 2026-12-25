@@ -4,6 +4,7 @@
  * /api and /ws on). In local `npm run dev` it is http://localhost:8080.
  */
 import type {
+  AdminOverview,
   Answer,
   Ball,
   Bucket,
@@ -14,6 +15,7 @@ import type {
   MatchSummary,
   OverRef,
   Prediction,
+  SystemStatus,
   User,
 } from "@/lib/types";
 
@@ -115,6 +117,36 @@ export const ask = (id: string, question: string, token?: string) =>
   });
 
 export type Session = { token: string; user: User };
+
+/** Wicket alerts. The answer says until when they are on (a time in ms). */
+export const getPushKey = () =>
+  request<{ publicKey: string }>("/api/push/key").then((body) => body.publicKey);
+
+export const subscribe = (matchId: string, subscription: PushSubscriptionJSON, token?: string) =>
+  post<{ until: number }>("/api/push/subscribe", { ...subscription, matchId }, token).then(
+    (body) => body.until,
+  );
+
+export const unsubscribe = (endpoint: string) =>
+  request<null>("/api/push/subscribe", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint }),
+  });
+
+/** What the admin page can tell the simulator to do. */
+export type Command =
+  | { action: "event"; event: "four" | "six" | "wicket" | "wide" | "noball" }
+  | { action: "speed"; intervalMs: number }
+  | { action: "next" | "pause" | "resume" | "reset" };
+
+export const simulate = (matchId: string, command: Command, token: string) =>
+  post<{ accepted: true }>(`/api/matches/${matchId}/simulate`, command, token);
+
+export const getStatus = () => request<SystemStatus>("/api/status");
+
+export const getOverview = (token: string) =>
+  request<AdminOverview>("/api/admin/overview", { headers: bearer(token) });
 
 export const login = (email: string, password: string) =>
   post<Session>("/api/auth/login", { email, password });

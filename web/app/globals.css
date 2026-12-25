@@ -98,6 +98,20 @@ body {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
+/* The microphone while it is on: a ring that grows and fades, like a sound wave */
+.listening {
+  animation: listen 1.4s ease-out infinite;
+}
+
+@keyframes listen {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--out) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 0.75rem transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

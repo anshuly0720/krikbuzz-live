@@ -3,6 +3,7 @@
 /** Loads a match and keeps it live. Everything the match screen shows comes from here. */
 import { useEffect, useReducer, useState } from "react";
 
+import { useSaving } from "@/hooks/useSaving";
 import {
   ApiError,
   getBalls,
@@ -14,10 +15,12 @@ import {
 } from "@/lib/api";
 import { LiveConnection, type Socket, type Status } from "@/lib/connection";
 import { EMPTY, reduce, type LiveState } from "@/lib/live";
+import { savedMatch } from "@/lib/saved";
 import type { Ball, ChatMessage } from "@/lib/types";
 
 /** Balls we ask for again, because the AI may have written their lines while we were away. */
 const BALLS_AGAIN = 6;
+const TRY_AGAIN = 8000; // ms, while only the saved copy can be shown
 
 export type LiveMatch = LiveState & {
   status: Status;
@@ -32,6 +35,7 @@ export function useLiveMatch(matchId: string): LiveMatch {
   const [status, setStatus] = useState<Status>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [round, startOver] = useReducer((n: number) => n + 1, 0);
+  useSaving(matchId, state, status);
 
   useEffect(() => {
     let stopped = false;
@@ -39,6 +43,7 @@ export function useLiveMatch(matchId: string): LiveMatch {
     let lastSeq = 0;
     let knownLoop = 0; // the match whose teams and toss we know
     let restLoaded = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     function track(balls: Ball[]) {
       const newest = balls.at(-1);
@@ -135,6 +140,14 @@ export function useLiveMatch(matchId: string): LiveMatch {
       },
       (reason) => {
         if (stopped) return;
+        const unreachable = reason instanceof ApiError && (!reason.status || reason.status >= 500);
+        const saved = unreachable ? savedMatch(matchId) : null;
+        if (saved) {
+          dispatch({ type: "saved", state: saved });
+          setStatus("offline");
+          retryTimer = setTimeout(startOver, TRY_AGAIN);
+          return;
+        }
         setError(reason instanceof ApiError ? reason.message : "Something went wrong. Try again.");
       },
     );
@@ -147,6 +160,7 @@ export function useLiveMatch(matchId: string): LiveMatch {
     document.addEventListener("visibilitychange", visible);
     return () => {
       stopped = true;
+      clearTimeout(retryTimer);
       connection.stop();
       window.removeEventListener("online", wake);
       window.removeEventListener("offline", sleep);

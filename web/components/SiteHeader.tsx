@@ -17,7 +17,13 @@ export default function SiteHeader() {
         <nav aria-label="Account" className="flex min-w-0 items-center">
           {session ? (
             <>
-              <span className="truncate px-2 text-faded">{session.user.name}</span>
+              {session.user.role === "admin" ? (
+                <Link href="/admin/" className={item}>
+                  Admin
+                </Link>
+              ) : (
+                <span className="truncate px-2 text-faded">{session.user.name}</span>
+              )}
               <button type="button" onClick={() => saveSession(null)} className={item}>
                 Log out
               </button>

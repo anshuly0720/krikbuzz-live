@@ -95,6 +95,20 @@ export type Answer = {
   refused: boolean;
 };
 
+export type SystemStatus = {
+  instance: string; // the API instance that answered
+  db: boolean;
+  redis: boolean;
+  lastBallAgeMs: number | null;
+  viewers: Record<string, number> | null; // live connections per API instance
+  time: number;
+};
+
+export type AdminOverview = {
+  ai: { job: string; model: string; requests: number; ok: number; ms: number }[]; // last 24 hours
+  wicketAlerts: number;
+};
+
 export type ServerMessage =
   | Ball
   | { type: "hello"; matchId: string; instance: string; lastSeq: number; viewers: number }

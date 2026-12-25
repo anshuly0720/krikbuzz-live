@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 
+import ServiceWorker from "@/components/ServiceWorker";
 import SiteHeader from "@/components/SiteHeader";
 
 import "./globals.css";
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
   title: { default: "Krikbuzz Live", template: "%s | Krikbuzz Live" },
   description:
     "A live cricket match centre: every ball as it happens, over predictions and fan chat.",
+  appleWebApp: { title: "Krikbuzz" }, // the name below the icon on an iPhone's Home Screen
 };
 
 export const viewport: Viewport = { themeColor: "#0e3b2b" };
@@ -39,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <SiteHeader />
         {children}
+        <ServiceWorker />
       </body>
     </html>
   );

@@ -11,6 +11,7 @@ import { BoardDetails, ScoreStrip } from "@/components/Scoreboard";
 import ScorecardTables from "@/components/ScorecardTables";
 import SummaryCard from "@/components/SummaryCard";
 import Tabs, { type Tab } from "@/components/Tabs";
+import WicketAlerts from "@/components/WicketAlerts";
 import { useHashTab } from "@/hooks/useHashTab";
 import { useLiveMatch } from "@/hooks/useLiveMatch";
 import { usePredictions } from "@/hooks/usePredictions";
@@ -75,6 +76,7 @@ export default function MatchCentre({ matchId }: { matchId: string }) {
       label: "Balls",
       content: (
         <>
+          <WicketAlerts matchId={matchId} session={session} />
           <SummaryCard
             summaries={live.summaries}
             loop={newest?.loop}
