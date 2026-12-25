@@ -182,6 +182,44 @@ async def test_the_ai_is_only_asked_when_code_has_no_answer() -> None:
     assert robot.calls == 1  # the second fan got the answer from Redis
 
 
+class Learner(Robot):
+    """Forgets to write down its calculation, and adds it when it is told what was wrong."""
+
+    def __init__(self, *replies: dict) -> None:
+        super().__init__(None)
+        self.replies, self.asked = list(replies), []
+
+    async def ask(self, job: Job, system: str, user: str) -> dict:
+        self.asked.append(user)
+        return self.replies.pop(0)
+
+
+FORGOT = {"answerable": True, "answer": "Mirza and Rao made 76 runs between them."}
+
+
+async def test_a_rejected_answer_gets_one_more_try() -> None:
+    learner = Learner(FORGOT, FORGOT | {"working": ["48 + 28 = 76"]})
+    answer = await ask(
+        learner, FakeRedis(), BALLS, SETUP, "What did they score together?", "demo:190"
+    )
+    assert (answer.answer, answer.refused) == (FORGOT["answer"], False)
+    assert "Not in FACTS: 76." in learner.asked[1]
+
+
+async def test_there_is_no_third_try() -> None:
+    learner = Learner(FORGOT, FORGOT)
+    answer = await ask(
+        learner, FakeRedis(), BALLS, SETUP, "What did they score together?", "demo:190"
+    )
+    assert (answer.answer, answer.refused, len(learner.asked)) == (REFUSAL, True, 2)
+
+
+async def test_no_second_try_when_the_ai_says_it_does_not_know() -> None:
+    learner = Learner({"answerable": False, "answer": ""})
+    answer = await ask(learner, FakeRedis(), BALLS, SETUP, "Is he a nice person?", "demo:190")
+    assert (answer.refused, len(learner.asked)) == (True, 1)
+
+
 @pytest.mark.parametrize(
     "question",
     [

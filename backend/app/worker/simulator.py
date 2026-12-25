@@ -24,6 +24,7 @@ from app.cricket.fold import Scorecard, fold
 from app.cricket.model import Delivery, MatchSetup, load_teams, make_setup
 from app.cricket.overs import finished_overs
 from app.models import Ball, InningsSummary, LlmCall, Match, Over, Prediction
+from app.push.sender import WicketAlerts
 from app.realtime.messages import COMMAND_CHANNEL, ball_message, publish
 from app.services.predictions import refresh_leaderboard, settle_overs, void_old_overs
 from app.worker.writers import Writers
@@ -61,10 +62,12 @@ class Simulator:
         redis: Redis,
         settings: Settings,
         writers: Writers,
+        alerts: WicketAlerts,
     ) -> None:
         self.sessionmaker = sessionmaker
         self.redis = redis
         self.writers = writers
+        self.alerts = alerts
         self.overs = settings.overs_per_innings
         self.interval = clamp_interval(settings.ball_interval_ms)
         self.rng = random.Random(settings.sim_seed)
@@ -176,6 +179,8 @@ class Simulator:
             await publish(self.redis, MATCH_ID, message)
         if line is None:
             self.writers.hand_over(delivery, ball.seq)
+        if delivery.wicket:
+            self.alerts.wicket(delivery, card.innings[delivery.innings - 1])
         if delivery.over in finished_overs(card.innings[delivery.innings - 1]):
             await self._settle()
             if card.innings[delivery.innings - 1].complete:

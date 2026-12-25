@@ -41,6 +41,7 @@
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
 		@other not path /_next/static/*
 		header @other Cache-Control "no-cache"
+		header /manifest.webmanifest Content-Type "application/manifest+json"
 		file_server
 	}
 

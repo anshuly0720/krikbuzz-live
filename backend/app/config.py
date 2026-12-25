@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://krik:change-me@localhost:5433/krikbuzz"
     redis_url: str = "redis://localhost:6380/0"
     cors_origins: str = ""  # comma-separated, e.g. "http://localhost:3000"
+    site_address: str = ":80"  # what Caddy listens on: the domain on the live server
 
     # AI. Without a key, that provider is skipped; without any, the fallbacks answer.
     gemini_api_key: SecretStr = SecretStr("")  # SecretStr: printing the settings shows ****
@@ -39,6 +40,12 @@ class Settings(BaseSettings):
     admin_password: str = "change-me"
     demo_fan_email: str = "fan@example.com"
     demo_fan_password: str = "change-me"
+
+    @property
+    def push_contact(self) -> str:
+        """Push services want to know whom to contact if our notifications cause trouble."""
+        local = self.site_address.startswith((":", "http"))
+        return "mailto:admin@example.com" if local else f"https://{self.site_address}"
 
     @property
     def cors_origin_list(self) -> list[str]:

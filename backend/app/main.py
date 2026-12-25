@@ -22,7 +22,7 @@ from app.moderation.ai import ai_check
 from app.moderation.moderator import Moderator, word_list
 from app.realtime.hub import Frame, Hub
 from app.realtime.messages import ball_message, encode
-from app.routers import ask, auth, chat, health, live, matches, predictions
+from app.routers import admin, ask, auth, chat, health, live, matches, predictions, push
 from app.services.matches import balls_after
 
 
@@ -92,6 +92,8 @@ def create_app() -> FastAPI:
     app.include_router(chat.router)
     app.include_router(ask.router)
     app.include_router(live.router)
+    app.include_router(push.router)
+    app.include_router(admin.router)
     return app
 
 

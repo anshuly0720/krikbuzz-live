@@ -3,16 +3,17 @@
 1. Predictions and questions about other days are refused at once.
 2. direct.py answers the common questions from the scorecard, without any AI.
 3. For the rest, the AI gets the facts of this match and nothing else.
-4. grounding.py compares its answer with the facts. One number or name too many, and the fan
-   sees a refusal instead of the answer.
+4. grounding.py compares its answer with the facts. One number or name too many, and the AI
+   gets one more try. If that fails too, the fan sees a refusal instead of the answer.
 """
 
 import hashlib
 import json
 import logging
 import re
+import time
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from redis.asyncio import Redis
 
@@ -44,6 +45,7 @@ ANOTHER_TIME = re.compile(
     re.I,
 )
 LONGEST_ANSWER = 400
+SECOND_TRY_WITHIN = 4  # seconds: after a slow first answer, the fan has waited long enough
 CACHE_SECONDS = 20
 
 RULES = """You answer questions from cricket fans about one match. FACTS is all you know.
@@ -67,6 +69,8 @@ class Answer:
     answer: str
     source: str  # scorecard = built by code | ai = written by the AI and checked | none
     refused: bool = False
+    # Numbers and names in the AI's answer that aren't in FACTS
+    problems: list[str] = field(default_factory=list, compare=False)
 
 
 async def ask(
@@ -92,11 +96,21 @@ async def ask(
 
     facts = match_facts(scorecard, balls, setup)
     user = f"FACTS: {as_text(facts)}\nQUESTION: {question}"
+    started = time.monotonic()
     try:
-        reply = await llm.ask(ASK, RULES, user)
+        answer = check(await llm.ask(ASK, RULES, user), facts, question)
     except AiUnavailable:
         return Answer(BUSY, "none", refused=True)
-    answer = check(reply, facts, question)
+    if answer.problems and time.monotonic() - started < SECOND_TRY_WITHIN:
+        # Often a right answer whose calculation is missing. Saying what was wrong helps.
+        hint = (
+            f"\nYour last answer was rejected. Not in FACTS: {', '.join(answer.problems[:5])}. "
+            'If you calculated it, write every step in "working". If not, leave it out.'
+        )
+        try:
+            answer = check(await llm.ask(ASK, RULES, user + hint), facts, question)
+        except AiUnavailable:
+            pass  # the first answer stays refused
     await redis.set(key, json.dumps(asdict(answer)), ex=CACHE_SECONDS)
     return answer
 
@@ -113,5 +127,5 @@ def check(reply: dict, facts: dict, question: str) -> Answer:
     problems = grounding.problems(text, question)
     if problems or len(text) > LONGEST_ANSWER or not re.search(r"\w", text):
         log.warning("Ask: refused an AI answer, not in the facts: %s", problems[:5])
-        return Answer(REFUSAL, "none", refused=True)
+        return Answer(REFUSAL, "none", refused=True, problems=problems)
     return Answer(text, "ai")

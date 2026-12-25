@@ -14,6 +14,7 @@ from redis.asyncio import Redis
 from app.ai.setup import make_llm
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
+from app.push.sender import WicketAlerts
 from app.worker.lock import LeaderLock
 from app.worker.simulator import MATCH_ID, Simulator
 from app.worker.writers import Writers
@@ -43,14 +44,19 @@ async def main() -> None:
     sessionmaker = make_sessionmaker(engine)
     llm = make_llm(settings, redis, sessionmaker)
     writers = Writers(MATCH_ID, llm, sessionmaker, redis)
-    simulator = Simulator(sessionmaker, redis, settings, writers)
+    alerts = WicketAlerts(MATCH_ID, sessionmaker, settings.jwt_secret, settings.push_contact)
+    simulator = Simulator(sessionmaker, redis, settings, writers, alerts)
 
     async def bowl_when_leader() -> None:
         log.info("waiting for the simulator lock")
         await lock.acquire()
         log.info("this worker is the leader")
         await asyncio.gather(
-            lock.keep(), simulator.listen_for_commands(), simulator.run(), writers.run()
+            lock.keep(),
+            simulator.listen_for_commands(),
+            simulator.run(),
+            writers.run(),
+            alerts.run(),
         )
 
     tasks = [asyncio.create_task(bowl_when_leader()), asyncio.create_task(stop.wait())]
