@@ -332,6 +332,35 @@ def over_runs(scorecard: Scorecard, q: Question) -> str | None:
     return f"Over {q.number} hasn't been bowled yet." if in_match else None
 
 
+def score_after(scorecard: Scorecard, q: Question) -> str | None:
+    if not 1 <= (q.number or 0) <= scorecard.current.max_balls // 6:
+        return None
+    overs = _count(q.number, "over")
+    texts = []
+    for card in _all_or_chosen(scorecard, q):
+        if card.legal_balls // 6 >= q.number:
+            done = card.over_summaries[: q.number]
+            runs, wickets = sum(o.runs for o in done), sum(o.wickets for o in done)
+            texts.append(f"{card.batting_team} were {runs}/{wickets} after {overs}.")
+        elif card.complete:
+            texts.append(f"{card.batting_team} finished on {card.runs}/{card.wickets} before that.")
+        else:
+            texts.append(f"{card.batting_team} haven't batted {overs} yet.")
+    return " ".join(texts)
+
+
+def dearest_over(scorecard: Scorecard, q: Question) -> str:
+    overs = [(o, c) for c in _all_or_chosen(scorecard, q) for o in c.over_summaries]
+    most = max((o.runs for o, _ in overs), default=0)
+    if most == 0:
+        return "No runs have been scored yet."
+    best = [(o, c) for o, c in overs if o.runs == most]
+    names = [f"over {o.over + 1} of the {c.batting_team} innings" for o, c in best]
+    each = " each" if len(best) > 1 else ""
+    text = f"{_and(names)} cost the most, with {_count(most, 'run')}{each}."
+    return text[0].upper() + text[1:]
+
+
 def _batter(scorecard: Scorecard, name: str) -> BatterLine | None:
     return next((b for c in scorecard.innings for b in c.batters if b.name == name), None)
 
@@ -388,6 +417,11 @@ def _rules() -> list[Rule]:
              {"hit", "faced", "still", "not"}, player=batter_runs),
         Rule(over_runs, ({"over"},), {"runs", "scored", "came", "score", "given", "were"},
              number=True),
+        Rule(score_after, ({"after"}, {"score", "total", "runs"}, {"over", "overs"}),
+             {"scored", "wickets"}, number=True),
+        Rule(dearest_over, ({"most", "costliest"}, {"over"},
+                            {"runs", "cost", "costliest", "expensive"}),
+             {"scored", "given", "bowled", "had"}),
         Rule(runs_needed, ({"need"},), {"runs", "rate", "win", "balls", "left", "more", "score"}),
         Rule(runs_needed, ({"runs"}, {"left", "more"}), {"win"}),
         Rule(target, ({"target"},), {"set", "score", "runs", "total"}),

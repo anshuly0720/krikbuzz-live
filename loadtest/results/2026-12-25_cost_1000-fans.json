@@ -1,0 +1,12 @@
+{
+  "when": "2026-12-25 02:58 UTC",
+  "where": "local stack on a Linux test machine with 2 processor cores, freshly started instances",
+  "fans": 1000,
+  "fans who lost the connection": 0,
+  "seconds": 38,
+  "balls": 15,
+  "processor ms per ball and 1000 fans": 72.0,
+  "processor ms per arriving fan": 3.9,
+  "memory KB per fan": 64.7,
+  "bytes per ball and fan": 540
+}
