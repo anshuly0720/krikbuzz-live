@@ -28,6 +28,7 @@ function Row({ row, isMe }: { row: LeaderRow; isMe: boolean }) {
   );
 }
 
+/** The best fans of all matches, plus your own place if you are further down. */
 export default function LeaderboardPanel({ rows: all, mine, userId, onPredict }: Props) {
   if (!all) {
     return (

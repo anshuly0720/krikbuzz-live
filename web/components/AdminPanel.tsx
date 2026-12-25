@@ -36,7 +36,11 @@ export default function AdminPanel({ matchId }: { matchId: string }) {
       <h1 className="text-3xl font-bold tracking-tight">Admin</h1>
       <div className="mt-5">
         {!session ? (
-          <LoginPrompt why="Log in as an admin to control the match." back="/admin/" />
+          <LoginPrompt
+            why="Log in as an admin to control the match."
+            back="/admin/"
+            signup={false}
+          />
         ) : session.user.role !== "admin" ? (
           <p>You are logged in as {session.user.name}, and only admins can use this page.</p>
         ) : (

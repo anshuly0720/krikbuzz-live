@@ -6,6 +6,7 @@ import { saveSession, useSession } from "@/lib/session";
 
 const item = "inline-flex min-h-11 items-center rounded px-3 font-semibold hover:bg-white/10";
 
+/** At the top of every page: the way home, and who is logged in. */
 export default function SiteHeader() {
   const session = useSession();
   return (

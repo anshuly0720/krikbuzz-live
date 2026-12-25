@@ -39,6 +39,7 @@ type Props = {
   overs: string; // overs bowled so far: an answer is only true for that moment
 };
 
+/** Questions about this match, typed or spoken. The newest answer comes first. */
 export default function AskPanel({ matchId, session, overs }: Props) {
   const [text, setText] = useState("");
   const [asking, setAsking] = useState<string | null>(null);
