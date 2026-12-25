@@ -12,12 +12,24 @@ const KEY = "krikbuzz.session";
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; session: Session | null } = { raw: null, session: null };
 
+/** Anything that isn't a complete login counts as logged out, or every page would crash. */
+export function parseSession(raw: string | null): Session | null {
+  const value = JSON.parse(raw ?? "null");
+  const user = value?.user;
+  const complete =
+    typeof value?.token === "string" &&
+    typeof user?.id === "number" &&
+    typeof user.name === "string" &&
+    typeof user.role === "string";
+  return complete ? value : null;
+}
+
 function read(): Session | null {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(KEY);
     // React compares by reference, so parse again only when the text has changed
-    if (raw !== cache.raw) cache = { raw, session: raw ? JSON.parse(raw) : null };
+    if (raw !== cache.raw) cache = { raw, session: parseSession(raw) };
   } catch {
     cache = { raw, session: null }; // storage is blocked or damaged: simply not logged in
   }
