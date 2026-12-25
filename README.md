@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scoreboard, ball-by-ball feed, AI commentary, over predictions with a leaderboard, fan chat and "Ask the match".
 
-A simulator plays an endless T20 between two made-up teams, so the match with id `demo` is always live. Built 21–26 Dec 2026 with Next.js, FastAPI, PostgreSQL, Redis and WebSockets.
+A simulator plays an endless T20 between two made-up teams, so the match with id `demo` is always live. Built 21–25 Dec 2026 with Next.js, FastAPI, PostgreSQL, Redis and WebSockets.
 
 <p>
   <img src="docs/screenshots/phone.png" width="230" alt="The live match on a phone: score, batters, bowler, this over's balls and the ball-by-ball feed">
@@ -131,13 +131,14 @@ Such tools find only a part of the problems. So we also used every page with not
 | 24 Dec 2026, first | 31 of 34 | 12 of 12 |
 | 24 Dec 2026, after fixing what it showed | 33 of 34 | 12 of 12 |
 | 25 Dec 2026, with a second try for Ask | 34 of 34 | 9 of 12 |
+| 25 Dec 2026, only the messages, after fixing the chat check | | 12 of 12 |
 
 What each run showed us:
 - **First:** two right answers were refused because our check was too strict, and one question about yesterday got today's number.
 - **Second:** a right answer was refused because the AI hadn't shown its calculation. Since then it is told what was missing and gets a second try.
 - **Third:** three rude messages got into the chat, because one slow AI answer had switched the chat check off for half a minute. Now the next model is asked as well when one is slow. A unit test replays that run.
 
-**In none of them did an invented number get through.**
+**In none of the runs did an invented number get through.**
 
 How the AI is kept from inventing numbers is in [ARCHITECTURE.md](ARCHITECTURE.md#ask-the-match-an-answer-or-a-refusal-never-a-guess).
 
@@ -208,7 +209,7 @@ I built Krikbuzz Live with Claude, an AI assistant, as my coding companion. It w
 | 22 Dec | Docker setup, CI, login, scoring rules, simulator, live feed, first deploy | 33 contract tests on the live site, load tests with 50 and 500 fans, and my phone on mobile data |
 | 23 Dec | Predictions, leaderboard, chat | 56 contract tests on the live site, and on my phone a real guess with its points |
 | 24 Dec | AI commentary, Ask the match, summaries, chat check | Timed the free AI models the day before, ran the evaluation with the real AI twice, 71 contract tests on the live site |
-| 25 Dec | Voice Ask, offline scorecard, wicket alerts, admin page | Each one by hand on my laptop, the alerts on my iPhone too, the evaluation again, and 81 contract tests and the load test on the live site |
+| 25 Dec | Voice Ask, offline scorecard, wicket alerts, admin page, final audit | Each one by hand on my laptop, the alerts on my iPhone too, the evaluation again, 81 contract tests and the load test on the live site, and a restart of the server |
 
 **What went wrong, and how it came out**
 - **The first plan had live AI commentary for every ball.** When I timed the free models, one was overloaded and another allowed only 100 requests a day. Now each job uses the model that fits, and prepared lines fill the gaps.

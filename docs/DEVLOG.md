@@ -206,18 +206,16 @@ Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
 - **Arriving is the expensive part.** A fan who connects costs as much processor time as 50 balls for a fan who is already there.
 - **Automatic scores are the start, not the end.** The page had 100 points for accessibility while the keyboard still lost its place.
 
-## Day 6 — Fri 25 Dec (evening) and Sat 26 Dec: final audit
-
-We started on Friday evening, so that Saturday has time for the last numbers.
+## Day 6 — Fri 25 Dec (evening): final audit
 
 ### What we checked
 - **The contract, a second time.** A new script, written only from the brief and without a look at our own tests, went through every endpoint, a reconnect and 50 fans at once. It found one problem, the first one below.
-- **A restart of the whole server**, first in a copy. The match was live again after 3 seconds and went on with the next ball.
+- **A restart of the whole server**, first in a copy, then the real one. Both times the site came back by itself, and the match went on with the next ball.
 - **Secrets:** every version of every file since the first commit. Nothing found.
 - **Libraries:** `npm audit` and `pip-audit` know no security problems in them.
 - **Ask:** about 60 new questions. Every answer that came from code was right.
 
 ### What it changed
-- **`/balls?since=` with nothing behind it** returns all balls. The brief writes the path like this, and we answered with an error.
+- **`/balls?since=` with nothing behind it** returns all balls. We answered with an error, although the WebSocket accepted the same thing.
 - **An unknown address** shows a page of our own (`web/app/not-found.tsx`) with a way to the match.
 - **The admin page** no longer offers a signup, because a new account is never an admin.

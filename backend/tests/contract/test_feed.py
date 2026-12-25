@@ -59,7 +59,7 @@ def test_since_edge_cases(api: httpx.Client) -> None:
     wait_for_balls(api, 0, 1)
     assert api.get(BALLS).json()["balls"]
     assert balls_since(api, -5)
-    assert balls_since(api, "")  # "/balls?since=", the way the brief writes it
+    assert balls_since(api, "")  # "?since=" with nothing behind it counts as not given
     assert balls_since(api, 10**12) == []
     assert api.get(BALLS, params={"since": "abc"}).status_code == 422
     assert api.get(BALLS, params={"since": 10**30}).status_code == 422
