@@ -89,7 +89,7 @@ npm test                       # scorecard, reconnecting, predictions, offline c
 
 The website works out the scorecard from the balls by itself. Its tests compare that with scorecards made by the Python rules (`backend/scripts/web_fixture.py`), so the two can't drift apart.
 
-To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASSWORD`. CI runs both sets on every push. Results on 25 Dec 2026: 527 unit tests, 82 contract tests and 43 website tests passed.
+To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASSWORD`. CI runs both sets on every push. Results on 25 Dec 2026: 554 unit tests, 82 contract tests and 51 website tests passed.
 
 ## Load test
 50 fans watch the live site for two minutes. Halfway, 10 of them drop out for 6 seconds and come back asking for what they missed. Measured from the ball's timestamp on the server until the fan has it:
@@ -104,11 +104,15 @@ To run the contract tests against another server, set `BASE_URL` and `ADMIN_PASS
 
 The first runs from the laptop were slower, with one or two balls about 2 seconds late for everyone. The laptop was short of memory, and in a later report we could see the test script itself freeze, so that is the likely cause.
 
+A weak internet line shows as well. On the evening of 25 Dec, with 50 fans in a browser on the same laptop, 98% of the balls arrived within a second and the rest up to a few seconds late. None went missing. It was always the same few connections, on both API instances, so the line is the likely cause.
+
 All reports are in [loadtest/results](loadtest/results). To run it yourself, from `backend/`:
 
 ```bash
 uv run python ../loadtest/ws_fanout.py --url https://krikbuzz-live.duckdns.org --clients 50
 ```
+
+**Breaking it on purpose:** `loadtest/chaos.py` kills or freezes one part of a local copy after the other, while 50 fans watch and 20 others guess every over: both API instances, the worker, Redis, Postgres, the web server, and finally everything at once. On 25 Dec 2026, after 11 such disasters and 252 reconnects, all 50 fans had every ball once and in order. No confirmed guess was lost, and all 280 scored guesses had the right points.
 
 `loadtest/cost_per_fan.py` measures the server instead: how much processor time and memory one more fan costs. [What breaks first at 100,000 fans](ARCHITECTURE.md#what-breaks-first-at-100000-fans) uses both.
 
@@ -217,6 +221,7 @@ I built Krikbuzz Live with Claude, an AI assistant, as my coding companion. It w
 - **One slow AI answer switched the chat check off.** In my third evaluation three rude messages got through. A slow model was paused like a broken one, and soon all three models were paused. Now the next model is asked as well when one is slow.
 - **I pressed "Wicket" nine times and got no alert.** Alerts are limited to one a minute, but the page didn't say so. Now it does.
 - **A key was pasted twice on the server, and nothing complained.** The site quietly used prepared lines, until we checked it after the deploy. Now the script tests every key before it saves it.
+- **Nonsense from an AI could end in an error page.** Before the submission I asked Claude to break the app on purpose. An AI answer in an unexpected shape, such as a list instead of a word, would have reached the fan as an error. Now it counts as no answer, and the next model or the fallback takes over.
 - **The first offline version got stuck on "Loading".** It had lost two files. Claude's test in a real browser caught that before the step reached me.
 
 **AI inside the product.** Ask, innings summaries, live commentary and the second chat check use open models on Groq and Google's Gemini and Gemma, all on free plans. Claude wrote the prepared commentary lines.

@@ -214,8 +214,16 @@ Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
 - **Secrets:** every version of every file since the first commit. Nothing found.
 - **Libraries:** `npm audit` and `pip-audit` know no security problems in them.
 - **Ask:** about 60 new questions. Every answer that came from code was right.
+- **The live site from a browser:** every endpoint that needs no login, a reconnect, and 50 fans at once. No ball was missing. Over a weak line 2% of them took more than a second (see the README).
+- **The scorecard:** a second scorer, written from the laws of cricket and not from our code, agreed with ours on 1,000 simulated matches (135,136 balls). The website's own scorecard equalled the server's in 200 more.
+- **Breaking it on purpose:** more than 700 hostile requests (strange input, forged tokens, floods), 11 disasters while 50 fans were watching (`loadtest/chaos.py`), 236 cases of nonsense from an AI, scripts in names and messages, and damaged data in the browser. No ball, guess or point was lost or wrong. The weak spots it found are below.
 
 ### What it changed
 - **`/balls?since=` with nothing behind it** returns all balls. We answered with an error, although the WebSocket accepted the same thing.
 - **An unknown address** shows a page of our own (`web/app/not-found.tsx`) with a way to the match.
 - **The admin page** no longer offers a signup, because a new account is never an admin.
+- **Nonsense from an AI counts as no answer.** A list where we expected a word used to end in an error for the fan.
+- **Who won is never left to the AI.** On the live site, the AI's summary of a match left it out ("finished their innings at 195/9"), and our check wouldn't even have noticed the wrong winner. Now the headline after a match stays ours, and the AI may not write about winning.
+- **`GET /balls` works without Redis.** It only failed because it also counts viewers there.
+- **Unexpected errors** have the same JSON format as all others, and tell no details.
+- **A damaged login in the browser** counts as logged out. It used to crash every page. And if a page ever crashes, `web/app/error.tsx` says so and offers to load it again.

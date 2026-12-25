@@ -82,6 +82,7 @@ sequenceDiagram
 | A fan's phone is too slow | After 256 waiting messages we disconnect it (code 4408), so it can't use up our memory. It reconnects and gets what it missed |
 | The connection is dead, but nobody noticed | The server sends something at least every 5 seconds. After 12 quiet seconds the browser reconnects |
 | The network blocks WebSockets | After three failed tries, the page asks for new balls with normal requests and says that it updates every few seconds |
+| Redis is down | The match pauses, because the worker holds its lock there. When Redis is back, it goes on with the next ball, and every fan gets what they missed. `GET /balls` and guesses work all the time |
 | Thousands of fans reconnect at once | Each waits a random time, up to 10 seconds, so they don't all arrive together |
 
 ### Messages on the WebSocket
@@ -177,7 +178,7 @@ flowchart TD
 
 Commentary is even stricter. The AI is told only what happened on that ball, never the score. A line with a digit, "another six", "his fifty" or a player who wasn't involved is thrown away (`ai/commentary.py`).
 
-**What the check can't see:** a wrong sentence made only of right numbers and names, such as "A was faster than B" when it was the other way round. That's why comparisons are already in the facts.
+**What the check can't see:** a wrong sentence made only of right numbers and names, such as "A was faster than B" when it was the other way round. That's why comparisons are already in the facts. And that's why the AI may not write who won: code answers that in Ask and in the headline after a match.
 
 ## Bonus features
 
