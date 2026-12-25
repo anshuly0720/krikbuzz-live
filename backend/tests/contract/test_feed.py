@@ -11,7 +11,7 @@ BALLS = "/api/matches/demo/balls"
 SIMULATE = "/api/matches/demo/simulate"
 
 
-def balls_since(api: httpx.Client, seq: int) -> list[dict]:
+def balls_since(api: httpx.Client, seq: int | str) -> list[dict]:
     response = api.get(BALLS, params={"since": seq})
     assert response.status_code == 200
     return response.json()["balls"]
@@ -59,6 +59,7 @@ def test_since_edge_cases(api: httpx.Client) -> None:
     wait_for_balls(api, 0, 1)
     assert api.get(BALLS).json()["balls"]
     assert balls_since(api, -5)
+    assert balls_since(api, "")  # "/balls?since=", the way the brief writes it
     assert balls_since(api, 10**12) == []
     assert api.get(BALLS, params={"since": "abc"}).status_code == 422
     assert api.get(BALLS, params={"since": 10**30}).status_code == 422

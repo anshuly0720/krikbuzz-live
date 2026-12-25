@@ -4,7 +4,7 @@ import json
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, BeforeValidator, model_validator
 from sqlalchemy import select
 
 from app.cricket.overs import next_open_over
@@ -19,6 +19,8 @@ from app.services.matches import balls_after, get_match, latest_ball, load_score
 router = APIRouter(prefix="/api/matches", tags=["matches"])
 
 MAX_SEQ = 2**63 - 1  # the largest number a Postgres BIGINT can hold
+# "?since=" with nothing behind it counts as not given, as on the WebSocket
+Since = Annotated[int, BeforeValidator(lambda value: value or 0), Query(le=MAX_SEQ)]
 
 
 def _match_info(match: Match) -> dict[str, Any]:
@@ -67,7 +69,7 @@ async def match_balls(
     match_id: str,
     session: Session,
     redis: RedisClient,
-    since: Annotated[int, Query(le=MAX_SEQ)] = 0,
+    since: Since = 0,
 ) -> dict[str, Any]:
     """Contract: every stored ball with seq > since, in order. A negative `since` means 0."""
     await get_match(session, match_id)
