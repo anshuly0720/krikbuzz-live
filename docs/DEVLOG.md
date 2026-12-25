@@ -197,7 +197,7 @@ Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
 - **`set-key.sh`** notices a key that was pasted twice, and tests a key before saving it.
 - **The chat check no longer switches itself off.** When an AI model is slow, the next one is asked as well, and the first answer counts. In a simulation with 15% slow answers, more than half of the rude messages used to get through. Now it is none.
 - **Commentary for byes** now fits their number. The live site said "they sneak a bye" for a ball that had run to the boundary.
-- **Uptime monitors work.** Many send `HEAD` requests. We answered those with "405 not allowed", which a monitor takes for a site that is down. And `/api/status` now says if the match is live.
+- **Uptime monitors work.** Many send `HEAD` requests. We answered those with "405 not allowed", which can look like a site that is down. And `/api/status` now says if the match is live.
 
 ### What we learned
 - **Test offline in a real browser.** The first version tidied up after one page while the next was still being kept, and deleted its files. No unit test would have shown it.
@@ -205,3 +205,19 @@ Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
 - **Slow is not the same as broken.** We paused a slow model like a failing one. In the evaluation one slow answer led to the next, until all three models were paused and three rude messages got through.
 - **Arriving is the expensive part.** A fan who connects costs as much processor time as 50 balls for a fan who is already there.
 - **Automatic scores are the start, not the end.** The page had 100 points for accessibility while the keyboard still lost its place.
+
+## Day 6 — Fri 25 Dec (evening) and Sat 26 Dec: final audit
+
+We started on Friday evening, so that Saturday has time for the last numbers.
+
+### What we checked
+- **The contract, a second time.** A new script, written only from the brief and without a look at our own tests, went through every endpoint, a reconnect and 50 fans at once. It found one problem, the first one below.
+- **A restart of the whole server**, first in a copy. The match was live again after 3 seconds and went on with the next ball.
+- **Secrets:** every version of every file since the first commit. Nothing found.
+- **Libraries:** `npm audit` and `pip-audit` know no security problems in them.
+- **Ask:** about 60 new questions. Every answer that came from code was right.
+
+### What it changed
+- **`/balls?since=` with nothing behind it** returns all balls. The brief writes the path like this, and we answered with an error.
+- **An unknown address** shows a page of our own (`web/app/not-found.tsx`) with a way to the match.
+- **The admin page** no longer offers a signup, because a new account is never an admin.

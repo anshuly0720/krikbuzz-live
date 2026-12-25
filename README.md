@@ -156,7 +156,7 @@ Where the brief left something open, this is what we chose:
 - **`ball` is the number of legal balls bowled in the over so far**, so a wide or no-ball repeats the previous number.
 - **`seq` never goes back**, not even when a new match starts.
 - **Only the current match is kept.** The previous match's balls are deleted 60 seconds after a new one starts, so `since=0` always returns a small, fast reply (about 260 balls at most).
-- **A negative `since` means 0.** A `since` that isn't a whole number returns 422.
+- **A negative or empty `since` means 0.** Anything else that isn't a whole number returns 422.
 - **Status codes:** signup 201, duplicate email 409, bad login or missing token 401, not an admin 403, invalid input 422, too many requests 429 with `Retry-After`.
 - **The WebSocket needs no login.** With `since`, the first messages are the missed balls, then `hello`, then live balls. Without it, a new fan gets `hello` and the current scorecard first.
 - **Only messages with `"type": "ball"` have a `seq`.** Other types, such as `hello` and `viewers`, can arrive in between.
@@ -187,6 +187,8 @@ Where the brief left something open, this is what we chose:
 - [ARCHITECTURE.md](ARCHITECTURE.md): diagrams, data model, trade-offs
 - [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md): short answers to the three walkthrough questions
 - [docs/DEVLOG.md](docs/DEVLOG.md): what was built each day and why
+
+All dates are in Indian time (UTC+5:30). The commits of 24 Dec were made at 3:26 in the morning, so in some other time zones GitHub lists them under 23 Dec.
 
 ## AI usage log
 I built Krikbuzz Live with Claude, an AI assistant, as my coding companion. It worked like pair programming: I decided what we build and under which rules, and I tested every step before it went live. Claude wrote the code, the tests and the docs, one small step at a time.
