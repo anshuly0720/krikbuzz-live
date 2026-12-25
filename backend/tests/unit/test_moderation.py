@@ -78,6 +78,12 @@ async def test_the_ai_blocks_what_the_word_list_misses() -> None:
     assert await verdict(no, "nobody wants your kind here") == (Blocked("hate", "llm"), 1)
 
 
+@pytest.mark.parametrize("category", [["hate"], {"a": 1}, None, 5, "something new"])
+async def test_the_ai_may_name_the_reason_in_an_odd_way(category: object) -> None:
+    no = {"allowed": False, "category": category}
+    assert await verdict(no, "nobody wants your kind here") == (Blocked("abuse", "llm"), 1)
+
+
 async def test_one_slow_answer_does_not_switch_the_check_off() -> None:
     """The evaluation on 25 Dec, replayed: the first model was slow once, the second had only
     0.3 seconds left, and the third is always slow. So all three were left alone for a while,

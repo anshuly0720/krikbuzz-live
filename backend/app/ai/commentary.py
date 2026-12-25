@@ -71,6 +71,16 @@ def is_moment(ball: Delivery) -> bool:
     return bool(ball.wicket) or ball.bat_runs in (4, 6)
 
 
+def lines_in(reply: dict[str, Any]) -> dict[int, Any]:
+    """The AI's lines by the number of their ball. What doesn't look like a line is left out."""
+    lines = reply.get("lines")
+    return {
+        line["seq"]: line.get("text")
+        for line in (lines if isinstance(lines, list) else [])
+        if isinstance(line, dict) and isinstance(line.get("seq"), int)
+    }
+
+
 def tidy(text: str) -> str:
     text = " ".join(text.split())
     return text if text[-1] in ".!?…" else text + "."

@@ -2,8 +2,12 @@
 
 There is always a summary built by code, ready in the same moment. If somebody is watching,
 the AI writes a nicer one, which replaces it after the same check that Ask uses.
+
+That check knows names and numbers, but not who beat whom. So who won is never left to the AI:
+after the match the headline stays ours, and the AI may not write about winning at all.
 """
 
+import re
 from typing import Any
 
 from app.ai.facts import innings_facts
@@ -12,30 +16,38 @@ from app.cricket.fold import InningsCard, Partnership
 
 RULES = """You write the summary of one finished innings of a cricket match for fans.
 - Use only FACTS. Every number and name has to be in FACTS. No records, history or predictions.
-- "headline": at most 10 words, with the team and the score.
+- Don't write who won or lost. The page says that already.
+- "headline": at most 10 words, with the team and the score. If FACTS has a headline, copy it.
 - "highlights": exactly three sentences of at most 20 words, each about something different:
   the best batter, the best bowler, and a partnership or an over that mattered.
 - "leaders" already says who has the most. Overs are numbered like fans say them.
 Answer with JSON: {"headline": "...", "highlights": ["...", "...", "..."]}"""
+
+WHO_WON = re.compile(
+    r"\b(won|wins?|winn(ing|ers?)|beat|beats|victor(y|ies|ious)|defeat(s|ed)?|triumph(s|ed)?"
+    r"|los(e|es|t|ing) (by|to|the (match|game)))\b",
+    re.I,
+)
 
 Summary = tuple[str, list[str]]  # headline, highlights
 
 
 def summary_facts(card: InningsCard, result: str | None) -> dict[str, Any]:
     facts = innings_facts(card)
-    return facts | {"result_of_the_match": result} if result else facts
+    return facts | {"headline": prepared_summary(card, result)[0]} if result else facts
 
 
 def check_summary(reply: dict[str, Any], facts: dict[str, Any]) -> Summary | None:
-    headline, highlights = reply.get("headline"), reply.get("highlights")
-    if not isinstance(headline, str) or not isinstance(highlights, list) or len(highlights) != 3:
-        return None
-    texts = [headline, *highlights]
-    if any(not isinstance(text, str) or not 5 <= len(text) <= 200 for text in texts):
+    ours = facts.get("headline")  # only after the match
+    headline, highlights = ours or reply.get("headline"), reply.get("highlights")
+    if not isinstance(highlights, list) or len(highlights) != 3:
         return None
     grounding = Grounding(facts)
-    if any(grounding.problems(text) for text in texts):
-        return None
+    for text in highlights if ours else [headline, *highlights]:
+        if not isinstance(text, str) or not 5 <= len(text) <= 200:
+            return None
+        if WHO_WON.search(text) or grounding.problems(text):
+            return None
     return " ".join(headline.split()), [" ".join(text.split()) for text in highlights]
 
 

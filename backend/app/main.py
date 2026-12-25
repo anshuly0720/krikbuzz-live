@@ -85,6 +85,16 @@ def create_app() -> FastAPI:
         errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
         return JSONResponse({"detail": errors}, status_code=422)
 
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        # The details are for our log only (Starlette writes them there after this)
+        message = "Something went wrong on our side. Try again."
+        return JSONResponse(
+            {"detail": {"code": "server_error", "message": message}},
+            status_code=500,
+            headers={"X-Instance-Id": settings.instance_id},
+        )
+
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(matches.router)

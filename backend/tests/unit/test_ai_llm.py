@@ -63,6 +63,35 @@ async def test_an_error_moves_on_to_the_next_model(status: int) -> None:
     assert setup.asked == [FIRST, SECOND, SECOND]
 
 
+NONSENSE = [
+    [],
+    [{"error": {"code": 503}}],
+    None,
+    5,
+    "hello",
+    {},
+    {"choices": None},
+    {"choices": [None]},
+    {"choices": [{"message": None}]},
+    {"choices": [{"message": "text"}]},
+    {"choices": [{"message": {"content": 5}}]},
+]
+
+
+@pytest.mark.parametrize("body", NONSENSE)
+async def test_nonsense_moves_on_to_the_next_model(body: object) -> None:
+    setup = Setup(lambda m: httpx.Response(200, json=body) if m == FIRST else reply('{"ok": 1}'))
+    assert await setup.llm.ask(ASK, "", "") == {"ok": 1}
+    assert setup.asked == [FIRST, SECOND]
+
+
+async def test_a_good_answer_counts_even_if_the_numbers_beside_it_are_odd() -> None:
+    odd = {"choices": [{"message": {"content": '{"ok": 1}'}}], "usage": [1]}
+    setup = Setup(lambda model: httpx.Response(200, json=odd))
+    assert await setup.llm.ask(ASK, "", "") == {"ok": 1}
+    assert (setup.asked, setup.logged[0].outcome) == ([FIRST], "ok")
+
+
 async def test_one_odd_question_does_not_pause_the_model_for_everybody() -> None:
     setup = Setup(lambda m: httpx.Response(400) if m == FIRST else reply('{"ok": 1}'))
     assert await setup.llm.ask(ASK, "", "odd question") == {"ok": 1}

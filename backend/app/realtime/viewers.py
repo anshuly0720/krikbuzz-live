@@ -5,8 +5,10 @@ A number older than 15 seconds comes from an instance that is gone, so it is ign
 """
 
 import time
+from contextlib import suppress
 
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 FRESH_SECONDS = 15
 
@@ -34,7 +36,8 @@ async def per_instance(redis: Redis, match_id: str) -> dict[str, int]:
 
 async def note_polling(redis: Redis, match_id: str) -> None:
     """A browser that can't open a WebSocket asks for new balls every few seconds."""
-    await redis.set(_polling_key(match_id), 1, ex=FRESH_SECONDS)
+    with suppress(RedisError):  # the balls come from Postgres, so they don't need Redis
+        await redis.set(_polling_key(match_id), 1, ex=FRESH_SECONDS)
 
 
 async def anyone_watching(redis: Redis, match_id: str) -> bool:

@@ -194,7 +194,7 @@ class Llm:
                 )
             if response.status_code == 200:
                 data = response.json()
-                usage = data.get("usage") or {}
+                usage = data["usage"] if isinstance(data.get("usage"), dict) else {}
                 answer = read_json(data["choices"][0]["message"].get("content") or "")
                 outcome = "ok" if answer is not None else "rejected"
             elif response.status_code in BAD_REQUEST:
@@ -206,7 +206,7 @@ class Llm:
                 log.warning("AI %s: %s answered %s", job.name, model.id, response.status_code)
         except TimeoutError:
             outcome = "timeout"
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
+        except Exception as error:  # no connection, or an answer that makes no sense
             outcome = "error"
             log.warning("AI %s: %s failed: %s", job.name, model.id, type(error).__name__)
 

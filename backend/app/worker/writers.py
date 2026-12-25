@@ -91,14 +91,12 @@ class Writers:
         while len(batch) < BALLS_PER_REQUEST and not self.balls.empty():
             batch.append(self.balls.get_nowait())
 
-        written: dict[int, str] = {}
+        written: dict[int, Any] = {}
         moment = any(commentary.is_moment(ball) for _, ball in batch)
         facts = [commentary.facts_for_ai(ball, seq) for seq, ball in batch]
         try:
             reply = await self.llm.ask(COMMENTARY, commentary.RULES, json.dumps(facts), moment)
-            for line in reply.get("lines") or []:
-                if isinstance(line, dict) and isinstance(line.get("seq"), int):
-                    written[line["seq"]] = line.get("text")
+            written = commentary.lines_in(reply)
         except AiUnavailable:
             pass  # every ball gets its prepared line below
 

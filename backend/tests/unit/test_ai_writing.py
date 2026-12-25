@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.ai.commentary import check_line, facts_for_ai, prepared_line
+from app.ai.commentary import check_line, facts_for_ai, lines_in, prepared_line
 from app.ai.fake import FakeLlm
 from app.ai.summary import check_summary, prepared_summary, summary_facts
 from app.cricket.model import Delivery, make_setup
@@ -72,6 +72,16 @@ def test_invented_lines_are_refused(ball: Delivery, line: str | None) -> None:
     assert not check_line(line, ball)
 
 
+@pytest.mark.parametrize("lines", [None, 5, True, "text", {"seq": 1, "text": "x"}, [5, None, []]])
+def test_a_reply_without_usable_lines_is_no_problem(lines: object) -> None:
+    assert lines_in({"lines": lines}) == {}
+
+
+def test_only_real_lines_are_taken_from_a_reply() -> None:
+    lines = [{"seq": 1, "text": "Four!"}, {"seq": "2", "text": "x"}, {"text": "y"}, {"seq": 3}]
+    assert lines_in({"lines": lines}) == {1: "Four!", 3: None}
+
+
 def test_the_number_of_byes_is_right() -> None:
     """The live site once said "they sneak a bye" for a ball that went to the boundary."""
     for ball, what in ((FOUR_BYES, "four byes, all the way to the rope"), (ONE_LEG_BYE, "one leg")):
@@ -108,6 +118,33 @@ def test_a_summary_with_a_wrong_number_or_shape_is_refused() -> None:
     wrong = [*highlights[:2], "Sethi hit 77 sixes."]
     assert check_summary({"headline": headline, "highlights": wrong}, facts) is None
     assert check_summary({}, facts) is None
+
+
+def test_who_won_is_never_left_to_the_ai() -> None:
+    """The live site once said "finished their innings at 195/9", but not who had won."""
+    card, _ = play(5)
+    first, second = card.innings
+    facts = summary_facts(second, card.result)
+    ours, highlights = prepared_summary(second, card.result)
+    assert card.result and card.result in ours
+    for headline in (f"{second.batting_team} finish on {second.runs}", "We all win!", None, 5):
+        reply = {"headline": headline, "highlights": highlights}
+        assert check_summary(reply, facts) == (ours, highlights)
+
+    team = first.batting_team
+    for claim in (
+        f"{team} won it",
+        f"{team} beat them",
+        "A match-winning stand",
+        "They lost to us",
+    ):
+        reply = {"headline": ours, "highlights": [*highlights[:2], claim]}
+        assert check_summary(reply, facts) is None, claim
+    # Nobody has won after the first innings
+    headline, highlights = prepared_summary(first, None)
+    reply = {"headline": f"{team} win with {first.runs}", "highlights": highlights}
+    assert check_summary(reply, summary_facts(first, None)) is None
+    assert check_summary(reply | {"headline": headline}, summary_facts(first, None))
 
 
 async def test_the_stand_in_ai_writes_lines_that_pass() -> None:

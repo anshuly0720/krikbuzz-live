@@ -33,6 +33,7 @@ def ai_check(llm: Llm | FakeLlm) -> Check:
         if reply.get("allowed") is not False:
             return None
         reason = reply.get("category")
-        return Blocked(reason if reason in REASONS else "abuse", "llm")
+        known = isinstance(reason, str) and reason in REASONS
+        return Blocked(reason if known else "abuse", "llm")
 
     return check
