@@ -1,6 +1,6 @@
 # Architecture
 
-_Grows as features land. Still to come: what breaks first at 100,000 fans._
+Contents: [system](#system) · [the life of a ball](#the-life-of-a-ball) · [reconnecting](#how-a-reconnecting-fan-gets-missed-balls) · [predictions](#predictions-closing-an-over-then-scoring-it) · [chat](#chat-from-the-text-field-to-every-fan) · [AI](#the-ai-useful-when-it-works-never-needed) · [bonus features](#bonus-features) · [data model](#data-model) · [trade-offs](#trade-offs) · [100,000 fans](#what-breaks-first-at-100000-fans)
 
 ## System
 
@@ -178,6 +178,38 @@ Commentary is even stricter. The AI is told only what happened on that ball, nev
 
 **What the check can't see:** a wrong sentence made only of right numbers and names, such as "A was faster than B" when it was the other way round. That's why comparisons are already in the facts.
 
+## Bonus features
+
+**Voice Ask** happens in the browser (`web/hooks/useVoice.ts`). It turns speech into text, sends it like a typed question, and reads the answer aloud. So a spoken question goes through the same checks.
+
+**Offline scorecard** has two parts:
+- A service worker (`web/public/sw.js`) keeps the pages with their scripts and fonts. It asks the network first, so nobody gets stuck on an old version. It never keeps anything from `/api`.
+- The page saves the match every 10 seconds in the browser (`web/lib/saved.ts`). Without a connection it shows that copy, says so, and gives the time of the last ball. As soon as the server answers, the live match replaces it.
+
+**Wicket alerts** use Web Push, so they arrive with the tab closed:
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as api-1 or api-2
+    participant P as PostgreSQL
+    participant W as Worker
+    participant S as Push service (Google, Apple, Mozilla)
+    B->>S: subscribe with our public key
+    S->>B: a secret address for this browser
+    B->>A: POST /api/push/subscribe
+    A->>P: save the address
+    Note over W: wicket: save and publish the ball first
+    W->>P: who wants alerts, and got none for a minute?
+    W->>S: encrypted message, signed with our private key
+    S->>B: the service worker shows it
+```
+
+- **A ball never waits for an alert.** The simulator only puts the wicket into a queue. Sending happens next to it, 10 at a time.
+- **At most one alert a minute, and they stop after an hour.** A wicket falls about every 45 seconds here, and the match never ends.
+- **We only accept addresses of the real push services.** Otherwise anybody could make our server call any address, even one inside our own network.
+- **The key pair is calculated from `JWT_SECRET`**, so there is no extra secret to create or lose. If that secret changes, fans have to turn alerts on again.
+
 ## Data model
 
 ```mermaid
@@ -234,7 +266,7 @@ erDiagram
 
 `llm_calls` (not drawn) records every AI request with its speed and outcome.
 
-## Trade-offs so far
+## Trade-offs
 
 | Choice | Why | What it costs |
 |---|---|---|
@@ -248,4 +280,36 @@ erDiagram
 | The word filter works on words, not on meaning | Instant, free, and works when the AI is down | It misses polite-sounding insults. The AI check covers those, as long as an AI answers in time |
 | Free AI plans with small daily limits | No cost and no payment method | Live AI commentary is limited, so many balls get a prepared line |
 | Ask refuses when in doubt | A wrong number is worse than no answer | Now and then a right answer is refused |
+| Wicket alerts without a login | One tap is enough | Whoever has a browser's secret address could turn its alerts off |
 | One small server | Cheap and simple | At 500 fans it gets short of CPU while many of them connect at once (see the load test in the README) |
+
+## What breaks first at 100,000 fans
+
+**The live feed.** Every ball has to be sent once to every fan, and a single Python process does that for all its fans, one after the other.
+
+We measured what a fan costs, with 1,000 fans (`loadtest/cost_per_fan.py`, 25 Dec 2026, on a test machine with 2 processor cores):
+
+| | Per fan | 100,000 fans |
+|---|---|---|
+| Processor time for each ball | 0.07 to 0.09 ms | 7 to 9 seconds, but the next ball comes after 2.5 |
+| Processor time for arriving, once | about 4 ms | 7 minutes |
+| Memory | 64 KB | 6 GB, our server has 4 |
+| Data for each ball | 0.6 KB | 60 MB, or about 190 Mbit/s |
+
+So one process can reach roughly **10,000 fans within a second**. We run two. Ten or more would be enough, on several machines. The design allows that without a change: the instances don't know each other, and Redis gives every ball to each of them.
+
+**A mass reconnect breaks even earlier.** Arriving means a new connection and a read from Postgres, and costs as much as about 50 balls for a fan who is already there. If an instance with 10,000 fans restarts, all of them come back within 10 seconds, and that is about 40 seconds of work. We have seen the start of it: on the live server, 500 fans who arrived within 10 seconds made 95% of the balls take up to 1.2 seconds, instead of 21 milliseconds with 50 fans.
+
+What breaks, in the order we expect:
+
+| | What breaks | Why | What we would do |
+|---|---|---|---|
+| 1 | **AI questions** | The free plans allow as few as 100 requests a day per model. That limit is reached long before 100,000 fans | Already in place: code answers the common questions, answers are cached for each ball, and there are fallbacks. Next: a paid plan and a queue. Commentary is no problem, it costs one request per ball for any number of fans |
+| 2 | **Reconnects after a restart** | Thousands of replays from Postgres at once | Each instance keeps the current match in memory, about 260 balls, so a replay needs no database. Move fans away from an instance slowly before it restarts |
+| 3 | **Sending every ball** | See above | More instances on more machines, about 10,000 fans on each process |
+| 4 | **Chat** | Every message goes to every fan. If 1% of 100,000 fans write once a minute, that is 1.7 million sends a second | Send chat in bundles twice a second, show each fan only a part of it, and split big matches into rooms |
+| 5 | **Postgres at the start of an over** | Thousands of guesses within seconds, then points for all of them in one update | A connection pooler (PgBouncer), guesses written in batches, and scoring in a process of its own, so it can't delay the next ball |
+| 6 | **Wicket alerts** | We send 10 at a time. For 100,000 fans, the last ones would get old news | A queue with many senders |
+| 7 | **Everything on one server** | One Redis, one Postgres, one Caddy. If the server is gone, so is the site | A load balancer in front of several machines, Postgres and Redis with standby copies, and the static pages on a CDN |
+
+**What doesn't get slower with more fans:** the simulator, the commentary and the leaderboard. They are calculated once and then only sent.

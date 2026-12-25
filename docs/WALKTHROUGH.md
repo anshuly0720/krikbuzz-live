@@ -39,4 +39,16 @@ So a ball from that moment can arrive twice, but never zero times. The second co
 - *Why not let the AI write SQL?* Then a wrong query would give a wrong number that looks right, and a stranger's question would reach our database.
 
 ## 3. What breaks first at 100,000 fans?
-_Day 5, backed by load-test numbers._
+**Short answer:** the live feed. Every ball has to be sent once to every fan, and one Python process does that for all its fans, one after the other. We measured 0.07 to 0.09 ms of processor time per fan and ball, so one process reaches roughly 10,000 fans within a second. We run two. For 100,000 we need ten or more, and the design allows that without a change, because Redis gives every ball to every instance.
+
+**The hard part** isn't the steady state, it is a restart. An arriving fan needs a connection and a read from the database, about 4 ms, as much as 50 balls. On our server, 500 fans who arrived within 10 seconds pushed the slowest 5% of deliveries over a second. If an instance with 10,000 fans restarts, they all come back at once. So the first change would be to answer replays from memory instead of Postgres. The current match is only about 260 balls.
+
+**What else breaks:** the free AI plans (as few as 100 requests a day per model) are used up long before that. Chat is worse than balls, because every message goes to every fan. And at the start of an over, thousands of guesses reach Postgres within seconds.
+
+**Where the numbers come from:** `loadtest/ws_fanout.py` measures how fast balls arrive, `loadtest/cost_per_fan.py` what a fan costs. The full table is in `ARCHITECTURE.md`.
+
+**Likely follow-up questions**
+- *Why not a faster language?* It would help: the same design in Go or Elixir serves more fans per process. But we'd still need several machines, and we'd start with the replay.
+- *Why did 500 fans get slow if one process can do 10,000?* 10,000 is for fans who are already there. The 500 all arrived in 10 seconds, on a server with 2 shared cores, and the test itself ran on that server too.
+- *How do several instances stay in step?* They don't have to. Each gets every ball from Redis, and the numbers show it if one is missing.
+- *What would you do first with one more day?* Keep the current match in the memory of each instance, then test again with 1,000 fans who arrive at once.

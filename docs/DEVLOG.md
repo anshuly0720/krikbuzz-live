@@ -168,3 +168,36 @@ Day 1 was done by 17:47, so Day 2 started the same evening instead of on 23 Dec.
 - **A check can be too strict.** With the real AI, two right answers were refused: one repeated "at least 5 balls" from the question, and one began with a Hindi word that looked like a name. Both are tests now.
 - **An AI doesn't notice what you'd expect.** Asked how many runs someone scored yesterday, it gave today's number. Code refuses such questions before the AI sees them.
 - **"Too many requests" is not a failure.** We first gave a busy model a longer and longer break, although it had told us to come back in a few seconds.
+
+## Day 5 — Fri 25 Dec: bonus features, polish and docs
+
+| File | Why it exists |
+|---|---|
+| `web/hooks/useVoice.ts` | Speaking a question and hearing the answer. |
+| `web/public/sw.js`, `web/components/ServiceWorker.tsx` | Keeps the pages for offline use, and shows the alerts. |
+| `web/lib/saved.ts`, `web/hooks/useSaving.ts` | The copy of the last scorecard in the browser. |
+| `web/app/manifest.ts`, `web/public/*.png` | Name and icons, so a phone can add the site to its Home Screen. |
+| `backend/app/push/keys.py` | Calculates the key pair for alerts from `JWT_SECRET`. |
+| `backend/app/push/sender.py` | Sends an alert after a wicket, and forgets browsers that are gone. |
+| `backend/app/routers/push.py`, `web/lib/alerts.ts`, `web/components/WicketAlerts.tsx` | Turning alerts on and off. |
+| `backend/app/routers/admin.py`, `web/components/AdminPanel.tsx` | The admin page: simulator controls and how the system is doing. |
+| `backend/app/clean_tests.py` | Deletes the accounts that the contract tests made on the live site. |
+| `loadtest/cost_per_fan.py` | How much processor time and memory one more fan costs. |
+
+### How a wicket becomes an alert
+1. The switch in the Balls tab asks for permission and subscribes the browser at its push service. `POST /api/push/subscribe` saves the address.
+2. When a ball with a wicket is saved and published, `simulator.py` calls `alerts.wicket()`. That only puts it into a queue.
+3. `WicketAlerts.run()` picks it up, finds the browsers that got nothing in the last minute, and notes the time before it sends.
+4. The push service wakes the service worker in the browser, which shows the notification.
+
+### What we changed after testing
+- **Ask** gets a second try when its answer fails the check, and code now answers two more of our suggested questions by itself. Before, they needed the AI and would have failed on a day with many visitors.
+- **The page no longer jumps while loading.** The innings summary used to arrive after the balls and push them down.
+- **The keyboard keeps its place** after a guess. The focused button was switched off, so the next Tab started at the top of the page.
+- **`set-key.sh`** notices a key that was pasted twice, and tests a key before saving it.
+
+### What we learned
+- **Test offline in a real browser.** The first version tidied up after one page while the next was still being kept, and deleted its files. No unit test would have shown it.
+- **A limit that nobody mentions looks like a bug.** Nine wickets in a minute gave no alert, because of the limit of one a minute. Now the switch and the admin page say so.
+- **Arriving is the expensive part.** A fan who connects costs as much processor time as 50 balls for a fan who is already there.
+- **Automatic scores are the start, not the end.** The page had 100 points for accessibility while the keyboard still lost its place.
