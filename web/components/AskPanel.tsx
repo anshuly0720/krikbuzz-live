@@ -92,10 +92,10 @@ export default function AskPanel({ matchId, session, overs }: Props) {
             {voice.supported && (
               <button
                 type="button"
-                disabled={busy}
+                aria-disabled={busy}
                 aria-label={voice.listening ? "Stop listening" : "Ask by voice"}
-                onClick={voice.listening ? voice.stop : voice.listen}
-                className={`grid size-12 shrink-0 place-items-center rounded border disabled:opacity-60 ${
+                onClick={busy ? undefined : voice.listening ? voice.stop : voice.listen}
+                className={`grid size-12 shrink-0 place-items-center rounded border aria-disabled:opacity-60 ${
                   voice.listening
                     ? "listening border-out bg-out text-white"
                     : "border-muted text-link hover:border-link"
@@ -117,8 +117,8 @@ export default function AskPanel({ matchId, session, overs }: Props) {
             />
             <button
               type="submit"
-              disabled={busy}
-              className="min-h-12 rounded bg-board px-5 font-bold text-chalk hover:brightness-125 disabled:opacity-60"
+              aria-disabled={busy}
+              className="min-h-12 rounded bg-board px-5 font-bold text-chalk hover:brightness-125 aria-disabled:opacity-60"
             >
               Ask
             </button>
@@ -151,9 +151,9 @@ export default function AskPanel({ matchId, session, overs }: Props) {
             <li key={idea}>
               <button
                 type="button"
-                disabled={busy}
+                aria-disabled={busy}
                 onClick={() => void send(idea)}
-                className="min-h-11 rounded border border-line px-3 text-left font-semibold text-link hover:border-link disabled:opacity-60"
+                className="min-h-11 rounded border border-line px-3 text-left font-semibold text-link hover:border-link aria-disabled:opacity-60"
               >
                 {idea}
               </button>

@@ -81,6 +81,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sending) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const values = {
@@ -143,8 +144,8 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         />
         <button
           type="submit"
-          disabled={sending}
-          className="min-h-12 w-full rounded bg-board font-bold text-chalk hover:brightness-125 disabled:opacity-70"
+          aria-disabled={sending}
+          className="min-h-12 w-full rounded bg-board font-bold text-chalk hover:brightness-125 aria-disabled:opacity-70"
         >
           {sending ? "One moment…" : action}
         </button>

@@ -54,6 +54,8 @@ function Guess({ matchId, session, over, name, guess, mine, onProblem }: GuessPr
 
   async function choose(bucket: Bucket) {
     setSending(bucket);
+    // The buttons are switched off now, so the keyboard needs another place to go on from
+    document.getElementById("predict-next")?.focus({ preventScroll: true });
     onProblem(null);
     try {
       mine.add(await predict(matchId, session.token, over, bucket));
@@ -130,7 +132,7 @@ export default function PredictPanel({ matchId, loop, scorecard, setup, session,
       <section aria-labelledby="predict-next">
         {open ? (
           <>
-            <h2 id="predict-next" className="text-xl font-bold">
+            <h2 id="predict-next" tabIndex={-1} className="text-xl font-bold">
               How many runs in {overName(open)}?
             </h2>
             <p className="text-muted">
@@ -159,7 +161,7 @@ export default function PredictPanel({ matchId, loop, scorecard, setup, session,
           </>
         ) : (
           <>
-            <h2 id="predict-next" className="text-xl font-bold">
+            <h2 id="predict-next" tabIndex={-1} className="text-xl font-bold">
               No over left to guess
             </h2>
             <p className="text-muted">

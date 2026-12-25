@@ -163,7 +163,7 @@ export function BoardDetails({ live, scorecard }: Props) {
         </div>
       )}
 
-      <p className="border-t border-white/15 pt-3 text-sm text-faded">
+      <p className="min-h-[2.0625rem] border-t border-white/15 pt-3 text-sm text-faded">
         {live.viewers !== null && `${live.viewers === 1 ? "1 person" : `${live.viewers} people`} watching. `}
         {live.lastResult && `Last match: ${live.lastResult}.`}
       </p>

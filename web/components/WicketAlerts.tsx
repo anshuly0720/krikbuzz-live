@@ -23,6 +23,7 @@ export default function WicketAlerts({ matchId, session }: { matchId: string; se
   if (possible === "no") return null;
 
   async function toggle() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -47,8 +48,8 @@ export default function WicketAlerts({ matchId, session }: { matchId: string; se
             {possible === "home-screen"
               ? "On an iPhone, first add this site to your Home Screen: tap Share, then Add to Home Screen."
               : until
-                ? `On until ${ends}, also when this page is closed.`
-                : "A notification for each wicket in the next hour."}
+                ? `On until ${ends}, even with this page closed. At most one a minute.`
+                : "Get told when a wicket falls, for the next hour. At most one a minute."}
           </p>
         </div>
         {possible === "yes" && (
@@ -58,9 +59,9 @@ export default function WicketAlerts({ matchId, session }: { matchId: string; se
             aria-checked={until > 0}
             aria-labelledby="alerts"
             aria-describedby="alerts-note"
-            disabled={busy}
+            aria-disabled={busy}
             onClick={toggle}
-            className={`flex h-12 w-20 shrink-0 items-center rounded-full border-2 px-1 transition-colors disabled:opacity-60 ${
+            className={`flex h-12 w-20 shrink-0 items-center rounded-full border-2 px-1 transition-colors aria-disabled:opacity-60 ${
               until ? "justify-end border-link bg-link" : "justify-start border-muted"
             }`}
           >

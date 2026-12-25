@@ -127,14 +127,17 @@ export function useLiveMatch(matchId: string): LiveMatch {
       },
     });
 
-    // First a normal request: it is compressed, and its errors are easier to explain
-    Promise.all([getMatch(matchId), getBalls(matchId)]).then(
-      ([match, balls]) => {
+    // First normal requests: they are compressed, and their errors are easier to explain.
+    // The summary is above the balls. If it came later, it would push them down.
+    const summary = getSummaries(matchId).catch(() => []);
+    Promise.all([getMatch(matchId), getBalls(matchId), summary]).then(
+      ([match, balls, summaries]) => {
         if (stopped) return;
         ready = true;
         knownLoop = match.loop;
         setError(null);
         dispatch({ type: "loaded", match, balls });
+        dispatch({ type: "summaries", summaries });
         track(balls);
         connection.connect();
       },

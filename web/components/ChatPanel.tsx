@@ -64,8 +64,8 @@ function WriteMessage({ matchId, session, onSent }: Omit<Props, "messages"> & { 
         />
         <button
           type="submit"
-          disabled={sending || wait > 0}
-          className="min-h-12 rounded bg-board px-5 font-bold text-chalk hover:brightness-125 disabled:opacity-60"
+          aria-disabled={sending || wait > 0}
+          className="min-h-12 rounded bg-board px-5 font-bold text-chalk hover:brightness-125 aria-disabled:opacity-60"
         >
           Send
         </button>

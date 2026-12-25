@@ -27,7 +27,7 @@ const EVENTS = [
 const SPEEDS = [1000, 1500, 2000, 2500];
 
 const button =
-  "min-h-12 rounded border border-muted px-4 font-semibold hover:border-link hover:text-link disabled:opacity-60";
+  "min-h-12 rounded border border-muted px-4 font-semibold hover:border-link hover:text-link aria-disabled:opacity-60";
 
 export default function AdminPanel({ matchId }: { matchId: string }) {
   const session = useSession();
@@ -64,6 +64,7 @@ function Simulator({ matchId, token }: { matchId: string; token: string }) {
   }, [match, balls]);
 
   async function send(command: Command, done: string) {
+    if (busy) return; // not `disabled`: a button that is switched off loses the keyboard
     setBusy(true);
     setSure(false);
     try {
@@ -102,16 +103,23 @@ function Simulator({ matchId, token }: { matchId: string; token: string }) {
           <button
             key={event}
             type="button"
-            disabled={busy}
+            aria-disabled={busy}
             className={button}
-            onClick={() => send({ action: "event", event }, `${label} coming up.`)}
+            onClick={() =>
+              send(
+                { action: "event", event },
+                event === "wicket"
+                  ? "Wicket coming up. Each browser gets at most one alert a minute."
+                  : `${label} coming up.`,
+              )
+            }
           >
             {label}
           </button>
         ))}
         <button
           type="button"
-          disabled={busy}
+          aria-disabled={busy}
           className={button}
           onClick={() => send({ action: "next" }, "Ball coming up.")}
         >
@@ -124,7 +132,7 @@ function Simulator({ matchId, token }: { matchId: string; token: string }) {
           <button
             key={ms}
             type="button"
-            disabled={busy}
+            aria-disabled={busy}
             className={button}
             onClick={() =>
               send({ action: "speed", intervalMs: ms }, ms === 1000 ? "A ball every second now." : `A ball every ${ms / 1000} seconds now.`)
@@ -138,7 +146,7 @@ function Simulator({ matchId, token }: { matchId: string; token: string }) {
       <Group label="Match">
         <button
           type="button"
-          disabled={busy}
+          aria-disabled={busy}
           className={button}
           onClick={() => send({ action: "pause" }, "Paused. It goes on by itself after a minute.")}
         >
@@ -146,7 +154,7 @@ function Simulator({ matchId, token }: { matchId: string; token: string }) {
         </button>
         <button
           type="button"
-          disabled={busy}
+          aria-disabled={busy}
           className={button}
           onClick={() => send({ action: "resume" }, "Going on.")}
         >
@@ -154,7 +162,7 @@ function Simulator({ matchId, token }: { matchId: string; token: string }) {
         </button>
         <button
           type="button"
-          disabled={busy}
+          aria-disabled={busy}
           className={sure ? `${button} border-out text-error` : button}
           onClick={() =>
             sure ? send({ action: "reset" }, "A new match has started.") : setSure(true)

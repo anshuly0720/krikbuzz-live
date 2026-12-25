@@ -2,7 +2,7 @@
 
 /**
  * Speaking a question and hearing the answer, with what the browser already has (Web Speech
- * API). Browsers without it, for example Firefox, simply don't show the microphone.
+ * API). Browsers without speech recognition simply don't show the microphone.
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 

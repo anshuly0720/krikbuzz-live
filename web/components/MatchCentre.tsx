@@ -30,7 +30,7 @@ function Loading() {
       <p className="sr-only" role="status">
         Loading the match
       </p>
-      <div className="space-y-4 bg-board p-4 text-chalk lg:rounded-lg">
+      <div className="min-h-[30rem] space-y-4 bg-board p-4 text-chalk lg:rounded-lg">
         <div className="bone h-6 w-48" />
         <div className="bone h-12 w-40" />
         <div className="bone h-5 w-64" />
