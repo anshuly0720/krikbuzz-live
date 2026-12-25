@@ -20,6 +20,8 @@ CAUGHT = replace(
     DOT, shot="skied to long-on",
     wicket={"kind": "caught", "playerOut": "Karan Bhalla", "fielder": "Rohan Bose"},
 )  # fmt: skip
+FOUR_BYES = replace(DOT, runs=4, extras=4, extras_type="bye", shot=None)
+ONE_LEG_BYE = replace(DOT, runs=1, extras=1, extras_type="legbye", shot=None)
 
 
 @pytest.mark.parametrize("seed", range(20))
@@ -36,6 +38,8 @@ def test_prepared_lines_always_pass_our_own_check(seed: int) -> None:
         (SIX, "That's gone all the way! Bhalla picks Malhotra's length early."),
         (DOT, "Malhotra beats the bat, lovely bowling."),
         (CAUGHT, "Up in the air, and Rohan Bose takes the catch. Bhalla has to go!"),
+        (FOUR_BYES, "Nobody lays a hand on it, and away it goes for four byes."),
+        (ONE_LEG_BYE, "Off the pad of Bhalla, and they run a leg bye."),
     ],
 )
 def test_true_lines_pass(ball: Delivery, line: str) -> None:
@@ -56,6 +60,9 @@ def test_true_lines_pass(ball: Delivery, line: str) -> None:
         (DOT, "Bhalla finds the boundary!"),
         (CAUGHT, "What a catch, he has to go!"),  # who?
         (CAUGHT, "Bhalla is trapped lbw by Malhotra!"),
+        (FOUR_BYES, "Past Bhalla, past the keeper, and they sneak a bye."),
+        (ONE_LEG_BYE, "Off the pad of Bhalla, and away for leg byes."),
+        (ONE_LEG_BYE, "Off the pad of Bhalla, all the way to the rope!"),
         (SIX, ""),
         (SIX, None),
         (SIX, "Six! " * 60),
@@ -63,6 +70,15 @@ def test_true_lines_pass(ball: Delivery, line: str) -> None:
 )
 def test_invented_lines_are_refused(ball: Delivery, line: str | None) -> None:
     assert not check_line(line, ball)
+
+
+def test_the_number_of_byes_is_right() -> None:
+    """The live site once said "they sneak a bye" for a ball that went to the boundary."""
+    for ball, what in ((FOUR_BYES, "four byes, all the way to the rope"), (ONE_LEG_BYE, "one leg")):
+        assert facts_for_ai(ball, 1)["what"].startswith(what)
+    for seq in range(3):
+        assert "four byes" in prepared_line(FOUR_BYES, seq).lower()
+        assert "leg bye" in prepared_line(ONE_LEG_BYE, seq).lower()
 
 
 def test_the_ai_is_never_told_the_score() -> None:

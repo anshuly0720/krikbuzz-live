@@ -80,6 +80,14 @@ def test_code_does_not_answer_what_it_does_not_fully_understand(question: str) -
     assert answer_directly(question, CARD, SETUP) is None
 
 
+def test_overs_that_cost_the_same_are_all_named() -> None:
+    card, _ = play(22)
+    assert answer_directly("Which over cost the most runs?", card, SETUP) == (
+        "Overs 10 and 15 of the Desert Dynamos innings and overs 3 and 14 of the Monsoon "
+        "Mavericks innings cost the most, with 11 runs each."
+    )
+
+
 # These contain the number of the question, for an over that nobody has bowled
 REPEATS_THE_QUESTION = ("hasn't been bowled yet.", "overs yet.")
 

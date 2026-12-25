@@ -4,6 +4,7 @@ Why: unit tests show that our checks work. This shows how the whole thing does w
 AI, today. The right answers are worked out from the scorecard, so it works at any moment of
 any match. Run it in backend/ (about two minutes, it stays below the rate limits):
     uv run python -m scripts.eval_ai                                   the local stack
+    uv run python -m scripts.eval_ai chat                              only the messages (or: ask)
     $env:BASE_URL="https://your-domain"; uv run python -m scripts.eval_ai     the live site
 """
 
@@ -190,12 +191,18 @@ def eval_chat(api: httpx.Client) -> tuple[int, int]:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    parts = sys.argv[1:] or ["ask", "chat"]
+    results = []
     with httpx.Client(base_url=BASE_URL, timeout=20) as api:
-        print(f"=== Ask the match, {BASE_URL}")
-        ask = eval_ask(api)
-        print("\n=== Chat moderation")
-        chat = eval_chat(api)
-    print(f"\nRESULT: Ask {ask[0]} of {ask[1]} right, chat {chat[0]} of {chat[1]} right")
+        if "ask" in parts:
+            print(f"=== Ask the match, {BASE_URL}")
+            right, all_of_them = eval_ask(api)
+            results.append(f"Ask {right} of {all_of_them} right")
+        if "chat" in parts:
+            print(f"\n=== Chat moderation, {BASE_URL}")
+            right, all_of_them = eval_chat(api)
+            results.append(f"chat {right} of {all_of_them} right")
+    print(f"\nRESULT: {', '.join(results)}")
 
 
 if __name__ == "__main__":

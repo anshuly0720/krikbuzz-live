@@ -1,10 +1,15 @@
 """The chat's word filter: tricks don't help, and normal cricket talk gets through."""
 
+import asyncio
+import json
 import time
+from itertools import repeat
 
+import httpx
 import pytest
 
-from app.ai.llm import AiUnavailable
+from app.ai.catalog import MODERATION
+from app.ai.llm import AiUnavailable, Llm
 from app.moderation.ai import ai_check
 from app.moderation.local import find_abuse
 from app.moderation.moderator import Blocked, Moderator, word_list
@@ -71,6 +76,30 @@ async def verdict(reply: dict | None, text: str) -> tuple[Blocked | None, int]:
 async def test_the_ai_blocks_what_the_word_list_misses() -> None:
     no = {"allowed": False, "category": "hate"}
     assert await verdict(no, "nobody wants your kind here") == (Blocked("hate", "llm"), 1)
+
+
+async def test_one_slow_answer_does_not_switch_the_check_off() -> None:
+    """The evaluation on 25 Dec, replayed: the first model was slow once, the second had only
+    0.3 seconds left, and the third is always slow. So all three were left alone for a while,
+    and three rude messages in a row went through."""
+    first, second, third = (step.model.id for step in MODERATION.steps)
+    seconds = {first: iter([60, 0.2, 0.2]), second: repeat(0.5), third: repeat(2)}
+
+    async def network(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(next(seconds[json.loads(request.content)["model"]]))
+        text = json.dumps({"allowed": False, "category": "hate"})
+        return httpx.Response(200, json={"choices": [{"message": {"content": text}}]})
+
+    class NoLimit:
+        async def take(self, job, step) -> float:
+            return 0
+
+    async def log(call) -> None: ...
+
+    llm = Llm({"google": "x", "groq": "x"}, NoLimit(), log, httpx.MockTransport(network))
+    check = Moderator([word_list, ai_check(llm)]).check
+    verdicts = [await check("nobody wants your kind here") for _ in range(3)]
+    assert verdicts == [Blocked("hate", "llm")] * 3
 
 
 async def test_the_ai_is_not_asked_about_clear_cases() -> None:

@@ -60,12 +60,15 @@ async def send_message(
     if wait := await ratelimit.hit(redis, f"chat:{match_id}:{user.id}", LIMIT, WINDOW_SECONDS):
         raise too_many_requests(wait)
 
+    user_id, name = user.id, user.name
+    # Give the database connection back before waiting for the AI: there are only a few
+    await session.close()
     moderator: Moderator = request.app.state.moderator
     if blocked := await moderator.check(body.text):
         session.add(
             ModerationLog(
                 match_id=match_id,
-                user_id=user.id,
+                user_id=user_id,
                 text=body.text,
                 reason=blocked.reason,
                 source=blocked.source,
@@ -79,10 +82,10 @@ async def send_message(
             reason=blocked.reason,
         )
 
-    message = ChatMessage(match_id=match_id, user_id=user.id, text=body.text)
+    message = ChatMessage(match_id=match_id, user_id=user_id, text=body.text)
     session.add(message)
     await session.commit()
-    out = _message_out(message, user.name)
+    out = _message_out(message, name)
     # Saved first, then published, like the balls: whoever misses it finds it in the history
     await publish(redis, match_id, {"type": "chat", "message": out})
     return {"message": out}

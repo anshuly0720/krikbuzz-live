@@ -1,8 +1,10 @@
 """The second check on a chat message: the AI sees what a word list can't.
 
-If no AI answers within 1.5 seconds, the message is allowed ("fail open"). The word list has
-already checked it, and a chat that stops whenever an outside service is slow would be worse
-than a rude message that slips through. Every failed request is in the table llm_calls.
+Normally the answer is there in a quarter of a second. If not, a second and a third model are
+asked as well, and the first answer counts. If none comes within 2.5 seconds, the message is
+allowed ("fail open"). The word list has already checked it, and a chat that stops whenever an
+outside service is slow would be worse than a rude message that slips through. Every request
+is in the table llm_calls.
 """
 
 from app.ai.catalog import MODERATION

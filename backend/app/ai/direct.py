@@ -350,14 +350,18 @@ def score_after(scorecard: Scorecard, q: Question) -> str | None:
 
 
 def dearest_over(scorecard: Scorecard, q: Question) -> str:
-    overs = [(o, c) for c in _all_or_chosen(scorecard, q) for o in c.over_summaries]
-    most = max((o.runs for o, _ in overs), default=0)
+    cards = _all_or_chosen(scorecard, q)
+    most = max((o.runs for card in cards for o in card.over_summaries), default=0)
     if most == 0:
         return "No runs have been scored yet."
-    best = [(o, c) for o, c in overs if o.runs == most]
-    names = [f"over {o.over + 1} of the {c.batting_team} innings" for o, c in best]
-    each = " each" if len(best) > 1 else ""
-    text = f"{_and(names)} cost the most, with {_count(most, 'run')}{each}."
+    places, found = [], 0
+    for card in cards:
+        if best := [str(o.over + 1) for o in card.over_summaries if o.runs == most]:
+            word = "over" if len(best) == 1 else "overs"
+            places.append(f"{word} {_and(best)} of the {card.batting_team} innings")
+            found += len(best)
+    each = " each" if found > 1 else ""
+    text = f"{_and(places)} cost the most, with {_count(most, 'run')}{each}."
     return text[0].upper() + text[1:]
 
 

@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -95,6 +96,79 @@ async def test_a_slow_model_is_given_up_in_time() -> None:
         await setup.llm.ask(MODERATION, "", "hello")
     assert asyncio.get_running_loop().time() - started < MODERATION.deadline + 0.3
     assert setup.logged[0].outcome == "timeout"
+
+
+# The same rules as for chat messages, only faster
+QUICK = replace(MODERATION, timeout=0.5, deadline=0.5, join_after=0.05)
+CHAT_FIRST, CHAT_SECOND, CHAT_THIRD = (step.model.id for step in MODERATION.steps)
+
+
+async def after(seconds: float, content: str) -> httpx.Response:
+    await asyncio.sleep(seconds)
+    return reply(content)
+
+
+async def test_the_next_model_joins_in_when_the_first_is_slow() -> None:
+    setup = Setup(lambda m: after(0.3, '{"n": 1}') if m == CHAT_FIRST else reply('{"n": 2}'))
+    started = asyncio.get_running_loop().time()
+    assert await setup.llm.ask(QUICK, "", "") == {"n": 2}
+    assert asyncio.get_running_loop().time() - started < 0.2
+    assert setup.asked == [CHAT_FIRST, CHAT_SECOND]
+    # The slow one runs on to its end. It is logged, and it was only slow, so it isn't paused
+    await asyncio.wait(set(setup.llm.calls))
+    assert [call.model for call in setup.logged] == [CHAT_SECOND, CHAT_FIRST]
+    assert [call.outcome for call in setup.logged] == ["ok", "ok"]
+    assert setup.llm.paused_until == {}
+
+
+async def test_the_first_model_can_still_win() -> None:
+    slow = {CHAT_FIRST: (0.1, '{"n": 1}'), CHAT_SECOND: (0.4, '{"n": 2}')}
+    setup = Setup(lambda model: after(*slow[model]))
+    assert await setup.llm.ask(QUICK, "", "") == {"n": 1}
+    assert setup.asked == [CHAT_FIRST, CHAT_SECOND]
+
+
+async def test_an_error_does_not_wait_for_the_next_model_to_join() -> None:
+    setup = Setup(lambda m: httpx.Response(503) if m == CHAT_FIRST else reply('{"n": 2}'))
+    slow_to_join = replace(QUICK, join_after=0.4)
+    started = asyncio.get_running_loop().time()
+    assert await setup.llm.ask(slow_to_join, "", "") == {"n": 2}
+    assert asyncio.get_running_loop().time() - started < 0.2
+
+
+async def test_without_joining_in_only_one_model_works_at_a_time() -> None:
+    at_work, most = 0, 0
+
+    async def busy() -> httpx.Response:
+        nonlocal at_work, most
+        at_work += 1
+        most = max(most, at_work)
+        await asyncio.sleep(0.05)
+        at_work -= 1
+        return httpx.Response(503)
+
+    setup = Setup(lambda model: busy())
+    with pytest.raises(AiUnavailable):
+        await setup.llm.ask(replace(QUICK, join_after=None), "", "")
+    assert (setup.asked, most) == ([CHAT_FIRST, CHAT_SECOND, CHAT_THIRD], 1)
+
+
+async def test_being_slow_pauses_a_model_only_if_no_other_joins_in() -> None:
+    for job, paused_afterwards in ((QUICK, 0), (replace(QUICK, join_after=None), 1)):
+        setup = Setup(lambda model: after(60, "{}"))
+        with pytest.raises(AiUnavailable):
+            await setup.llm.ask(job, "", "")
+        assert {call.outcome for call in setup.logged} == {"timeout"}
+        assert len(setup.llm.paused_until) == paused_afterwards
+
+
+async def test_closing_ends_the_calls_that_still_run() -> None:
+    setup = Setup(lambda m: after(60, "{}") if m == CHAT_FIRST else reply('{"n": 2}'))
+    await setup.llm.ask(QUICK, "", "")
+    (slow_call,) = setup.llm.calls
+    await setup.llm.close()
+    await asyncio.wait({slow_call})
+    assert slow_call.cancelled()
 
 
 async def test_a_failing_model_is_paused_longer_each_time() -> None:

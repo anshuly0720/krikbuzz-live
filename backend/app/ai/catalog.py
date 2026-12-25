@@ -48,6 +48,9 @@ class Job:
     steps: tuple[Step, ...]
     timeout: float  # seconds for one attempt
     deadline: float  # seconds for all attempts together
+    # Somebody is waiting: after this many seconds without an answer, the next model is asked
+    # as well, and the first answer wins. None: only one model at a time.
+    join_after: float | None = None
 
 
 ASK = Job(
@@ -55,12 +58,14 @@ ASK = Job(
     (Step(GPT_OSS_120B, 95), Step(GPT_OSS_20B, 50), Step(FLASH_LITE_35, 250)),
     timeout=6,
     deadline=9,
+    join_after=2.5,
 )
 MODERATION = Job(
     "moderation",
     (Step(QWEN, 95), Step(GPT_OSS_20B, 45), Step(FLASH_LITE_31, 100)),
-    timeout=1.2,
-    deadline=1.5,  # the fan is waiting for the message to appear
+    timeout=2.5,
+    deadline=2.5,  # the fan is waiting for the message to appear
+    join_after=0.6,  # normally the first answer is there after 0.2 to 0.3 seconds
 )
 SUMMARY = Job(
     "summary",

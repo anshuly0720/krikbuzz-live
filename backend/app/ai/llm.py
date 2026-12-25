@@ -1,8 +1,9 @@
 """Asks an AI model a question and gets JSON back, whatever goes wrong on the way.
 
 For every request we walk down the job's list of models (see catalog.py). A model is skipped
-if its daily share is used up or if it failed a moment ago. If no model is left, the caller
-gets AiUnavailable and uses its own fallback, so no feature ever depends on the AI.
+if its daily share is used up or if it failed a moment ago. Where a fan is waiting, the next
+model joins in when the first one is slow. If no model is left, the caller gets AiUnavailable
+and uses its own fallback, so no feature ever depends on the AI.
 
 Both providers understand the same request format (OpenAI's), so one small client is enough.
 """
@@ -107,8 +108,11 @@ class Llm:
         }
         self.failures: dict[tuple[str, str], int] = {}
         self.paused_until: dict[tuple[str, str], float] = {}
+        self.calls: set[asyncio.Task[dict[str, Any] | None]] = set()  # still running
 
     async def close(self) -> None:
+        for call in self.calls:
+            call.cancel()
         for client in self.clients.values():
             await client.aclose()
 
@@ -124,22 +128,47 @@ class Llm:
         ]
 
     async def ask(self, job: Job, system: str, user: str, moment: bool = True) -> dict[str, Any]:
+        """The first answer wins."""
         deadline = time.monotonic() + job.deadline
-        for step in self.ready(job, moment):
+        models = self.ready(job, moment)
+        running: set[asyncio.Task[dict[str, Any] | None]] = set()
+        while models or running:
             left = deadline - time.monotonic()
             if left < 0.2:
                 break
-            try:
-                wait = await self.budget.take(job, step)
-            except RedisError as error:
-                raise AiUnavailable("can't count the requests") from error
-            if wait:
-                self._pause(job, step, wait)
-                continue
-            answer = await self._call(job, step, system, user, min(job.timeout, left))
-            if answer is not None:
-                return answer
+            if models:
+                step = models.pop(0)
+                if not await self._may_ask(job, step):
+                    continue
+                running.add(self._start(job, step, system, user, min(job.timeout, left)))
+            # Every call ends by itself, because it has its own time limit. So we only stop
+            # waiting early if another model can join in.
+            done, running = await asyncio.wait(
+                running,
+                timeout=job.join_after if models else None,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            for call in done:
+                if (answer := call.result()) is not None:
+                    return answer
         raise AiUnavailable(job.name)
+
+    async def _may_ask(self, job: Job, step: Step) -> bool:
+        """Counts the request. A model whose share is used up is paused until it has more."""
+        try:
+            wait = await self.budget.take(job, step)
+        except RedisError as error:
+            raise AiUnavailable("can't count the requests") from error
+        if wait:
+            self._pause(job, step, wait)
+        return not wait
+
+    def _start(self, *arguments: Any) -> asyncio.Task[dict[str, Any] | None]:
+        """A call that comes second runs on to its end, so it is logged like all the others."""
+        call = asyncio.create_task(self._call(*arguments))
+        self.calls.add(call)  # asyncio itself doesn't hold on to a task
+        call.add_done_callback(self.calls.discard)
+        return call
 
     def _pause(self, job: Job, step: Step, seconds: float) -> None:
         self.paused_until[job.name, step.model.id] = time.monotonic() + seconds
@@ -187,6 +216,8 @@ class Llm:
         elif retry_after:
             # "You asked too much, come back in 7 seconds": then it is fine again
             self._pause(job, step, min(retry_after, LONGEST_PAUSE))
+        elif outcome == "timeout" and job.join_after:
+            pass  # It was only slow, and the next model has joined in. So it may try again
         else:
             # Leave it alone for a while, and longer each time: asking an overloaded model
             # again and again only costs time that the next model could use

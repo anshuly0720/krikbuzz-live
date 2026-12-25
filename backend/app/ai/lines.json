@@ -64,15 +64,31 @@
     "{bowler} oversteps, and it gets worse for him: {shot}.",
     "No-ball, and {batter} makes the most of it, {shot}."
   ],
-  "bye": [
+  "bye_1": [
     "Past {batter}, past the keeper, and they sneak a bye.",
     "It beats everyone, and the batters run a bye.",
-    "{bowler} beats the bat, but it runs away for byes."
+    "{bowler} beats the bat and the keeper too. One bye."
   ],
-  "legbye": [
-    "Off the pad of {batter}, and they scamper through for leg byes.",
-    "{bowler} hits the pad, and it runs away far enough for leg byes.",
-    "No bat on that one. Leg byes, off {batter}."
+  "bye_2": [
+    "Past {batter}, past the keeper, and they come back for two byes.",
+    "{bowler} beats the bat, the keeper can't stop it, and they run two byes."
+  ],
+  "bye_4": [
+    "Past {batter}, past the keeper, and all the way to the rope. Four byes!",
+    "{bowler} beats everyone, even his own keeper, and it runs away for four byes."
+  ],
+  "legbye_1": [
+    "Off the pad of {batter}, and they scamper through for a leg bye.",
+    "{bowler} hits the pad, and it rolls away far enough for a leg bye.",
+    "No bat on that one. A leg bye, off {batter}."
+  ],
+  "legbye_2": [
+    "Off the pad of {batter}, and they come back for two leg byes.",
+    "{bowler} hits the pad, it rolls into a gap, and they run two leg byes."
+  ],
+  "legbye_4": [
+    "Off the pad of {batter}, and nobody can stop it before the rope. Four leg byes!",
+    "No bat on that one, but it races away to the boundary. Four leg byes."
   ],
   "caught": [
     "Out! {shot}, and {fielder} holds on. {out} has to go.",

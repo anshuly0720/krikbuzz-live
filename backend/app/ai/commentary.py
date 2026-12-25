@@ -44,13 +44,17 @@ _NEVER = set(
 
 
 def facts_for_ai(ball: Delivery, seq: int) -> dict[str, Any]:
-    kinds = {"wide": "a wide", "noball": "a no-ball", "bye": "byes", "legbye": "leg byes"}
+    kinds = {"wide": "a wide", "noball": "a no-ball"}
     runs = {0: "no run", 1: "a single", 2: "two runs", 3: "three runs", 4: "four", 6: "six"}
+    byes = {1: "one {}", 2: "two {}s", 3: "three {}s", 4: "four {}s, all the way to the rope"}
     facts: dict[str, Any] = {"seq": seq, "bowler": ball.bowler, "batter": ball.batter}
     if ball.wicket:
         facts |= {"what": f"WICKET, {ball.wicket['kind']}", "out": ball.wicket["playerOut"]}
         if ball.wicket.get("fielder"):
             facts["fielder"] = ball.wicket["fielder"]
+    elif ball.extras_type in ("bye", "legbye"):
+        name = "bye" if ball.extras_type == "bye" else "leg bye"
+        facts["what"] = byes[ball.extras].format(name)
     elif ball.extras_type:
         facts["what"] = kinds[ball.extras_type]
         if ball.bat_runs:
@@ -87,6 +91,8 @@ def check_line(text: Any, ball: Delivery) -> bool:
         return False
     if lower & {"boundary", "rope", "ropes", "fence"} and runs not in (4, 5, 6):
         return False
+    if re.search(r"\b(a|one) (leg[- ]?)?bye\b" if runs != 1 else r"byes\b", text, re.IGNORECASE):
+        return False  # "they sneak a bye", but it was four
 
     kind = ball.wicket["kind"] if ball.wicket else None
     if kind is None and lower & _WICKET_WORDS:
@@ -133,6 +139,8 @@ def _kind(ball: Delivery) -> str:
         return ball.wicket["kind"]
     if ball.extras_type == "noball" and ball.bat_runs:
         return "noball_runs"
+    if ball.extras_type in ("bye", "legbye"):
+        return f"{ball.extras_type}_{ball.extras}"
     return ball.extras_type or str(ball.bat_runs)
 
 
